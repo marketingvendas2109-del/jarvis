@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -6759,6 +6758,66 @@ const V4 = {
     let n = 0; Object.keys(o.ls).forEach(k => { if (this.SECRETS.includes(k) || typeof o.ls[k] !== "string") return; localStorage.setItem(k, o.ls[k]); n++; });
     return n;
   },
+  /* ---------- sincronizar aparelhos: MESCLA (junta o que falta, não apaga nada) ---------- */
+  SYNC_KEYS: ["jarvis_sessions", "jarvis_notes", "jarvis_rel", "jarvis_mem_v2", "jarvis_brand_studio_v1", "brain_profile", "v13_style"],
+  syncPack() { const d = {}; this.SYNC_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) d[k] = v; }); return { kind: "jarvis-sync", version: 1, savedAt: new Date().toISOString(), data: d }; },
+  syncMerge(o) {
+    if (!o || o.kind !== "jarvis-sync" || !o.data || typeof o.data !== "object") throw new Error("Isso não é um arquivo de sincronização do Jarvis.");
+    const J = (k, d) => { try { const v = JSON.parse(o.data[k]); return v == null ? d : v; } catch (e) { return d; } };
+    const rep = { chats: 0, msgs: 0, notes: 0, mem: 0, proj: 0, brand: 0 };
+    /* conversas: junta por id; se existir nos dois, fica a que tem mais mensagens (empate: a mais recente) */
+    const mine = LS.json("jarvis_sessions", []), inc = J("jarvis_sessions", []);
+    if (Array.isArray(inc)) {
+      const byId = new Map((Array.isArray(mine) ? mine : []).map(c => [c.id, c]));
+      inc.forEach(c => {
+        if (!c || !c.id || !Array.isArray(c.log) || !c.log.length || c.priv) return;
+        const m = byId.get(c.id);
+        if (!m) { byId.set(c.id, c); rep.chats++; rep.msgs += c.log.length; }
+        else if (c.log.length > m.log.length || (c.log.length === m.log.length && (c.ts || 0) > (m.ts || 0) && JSON.stringify(c.log) !== JSON.stringify(m.log))) { rep.msgs += Math.max(0, c.log.length - m.log.length); byId.set(c.id, c); }
+      });
+      LS.set("jarvis_sessions", JSON.stringify(Array.from(byId.values())));
+    }
+    /* notas e ligações do cérebro */
+    const notes = LS.json("jarvis_notes", []), inn = J("jarvis_notes", []);
+    if (Array.isArray(inn)) {
+      const nm = new Map((Array.isArray(notes) ? notes : []).map(n => [n.id, n]));
+      inn.forEach(n => { if (!n || !n.id) return; const m = nm.get(n.id); if (!m) { nm.set(n.id, n); rep.notes++; } else if (String(n.body || "").length > String(m.body || "").length) { m.body = n.body; if (n.title) m.title = n.title; rep.notes++; } });
+      LS.set("jarvis_notes", JSON.stringify(Array.from(nm.values())));
+      const rel = LS.json("jarvis_rel", []), seen = new Set((Array.isArray(rel) ? rel : []).map(r => r.join("|"))), out = Array.isArray(rel) ? rel.slice() : [];
+      (J("jarvis_rel", []) || []).forEach(r => { if (Array.isArray(r) && !seen.has(r.join("|")) && nm.has(r[0]) && (r.length < 2 || nm.has(r[1]))) { seen.add(r.join("|")); out.push(r); } });
+      LS.set("jarvis_rel", JSON.stringify(out));
+    }
+    /* memória (regras, decisões, exemplos, arquivos e projetos) */
+    const mem = LS.json("jarvis_mem_v2", null) || { items: [], projects: [], active: "" }, im = J("jarvis_mem_v2", null);
+    if (im && Array.isArray(im.items)) {
+      const it = new Map((mem.items || []).map(x => [x.id, x])), pr = new Map((mem.projects || []).map(x => [x.id, x]));
+      im.items.forEach(x => { if (!x || !x.id) return; const m = it.get(x.id); if (!m) { it.set(x.id, x); rep.mem++; } else if ((x.ts || 0) > (m.ts || 0)) { it.set(x.id, x); rep.mem++; } });
+      (im.projects || []).forEach(x => { if (x && x.id && !pr.has(x.id)) { pr.set(x.id, x); rep.proj++; } });
+      LS.set("jarvis_mem_v2", JSON.stringify({ items: Array.from(it.values()), projects: Array.from(pr.values()), active: mem.active || "" }));
+    }
+    /* briefing da marca: campo a campo, vale o mais completo */
+    const bk = "jarvis_brand_studio_v1", bm = LS.json(bk, {}) || {}, bi = J(bk, null);
+    if (bi && typeof bi === "object") { const out = Object.assign({}, bm); Object.keys(bi).forEach(f => { const a = String(bm[f] || ""), b = String(bi[f] || ""); if (b.length > a.length) { out[f] = b; rep.brand++; } }); LS.set(bk, JSON.stringify(out)); }
+    /* perfil fixo e estilo de escrita: só preenche se estiver vazio aqui */
+    ["brain_profile", "v13_style"].forEach(k => { if (!String(LS.get(k, "")).trim() && o.data[k] && String(o.data[k]).trim()) LS.set(k, o.data[k]); });
+    return rep;
+  },
+  async syncCode(obj) {
+    const txt = JSON.stringify(obj), enc = new TextEncoder().encode(txt);
+    if (typeof CompressionStream === "undefined") return "JSYNC0:" + bytesToB64(enc);
+    const cs = new CompressionStream("gzip"), w = cs.writable.getWriter(); w.write(enc); w.close();
+    return "JSYNC1:" + bytesToB64(new Uint8Array(await new Response(cs.readable).arrayBuffer()));
+  },
+  async syncDecode(raw) {
+    let t = String(raw || "").trim();
+    if (t[0] === "{") return JSON.parse(t);
+    t = t.replace(/\s+/g, ""); const m = /^JSYNC([01]):/.exec(t); if (!m) throw new Error("Esse texto não é um código do Jarvis.");
+    const bin = atob(t.slice(7)), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    if (m[1] === "0") return JSON.parse(new TextDecoder().decode(u));
+    if (typeof DecompressionStream === "undefined") throw new Error("Este navegador não abre código comprimido. Use o arquivo.");
+    const ds = new DecompressionStream("gzip"), w = ds.writable.getWriter(); w.write(u); w.close();
+    return JSON.parse(await new Response(ds.readable).text());
+  },
   render() {
     const root = $("v2integr"); if (!root) return; root.innerHTML = "";
     const grp = (t, ...r) => V2UI.grp(t, ...r), row = (...c) => h("div", { class: "li col" }, ...c);
@@ -6797,6 +6856,24 @@ const V4 = {
       row(h("small", { text: "Mostra, para cada resposta, onde o tempo foi (primeira palavra, resposta pronta, escrita na tela), quantas tentativas e quais erros houve. Não guarda o texto das conversas. Se algo estiver lento ou errando, toque em Copiar e me mande o resultado." }),
         h("div", { class: "btnrow" }, h("button", { type: "button", class: "go", text: "Copiar diagnóstico", onclick: async () => { if (await copyText(Diag.text())) toast("Copiado.", 1800); } }), h("button", { type: "button", class: "v2b", text: "Atualizar", onclick: paintDiag }), h("button", { type: "button", class: "v2b danger", text: "Limpar", onclick: () => { Diag.list = []; LS.set(Diag.key, "[]"); paintDiag(); } }))), dgBox));
     paintDiag(); this.paintDiag = paintDiag;
+    /* ----- Sincronizar aparelhos ----- */
+    const syncDone = rep => { const parts = []; if (rep.chats) parts.push(rep.chats + " conversa(s)"); if (rep.notes) parts.push(rep.notes + " nota(s)"); if (rep.mem) parts.push(rep.mem + " item(ns) de memória"); if (rep.proj) parts.push(rep.proj + " projeto(s)"); if (rep.brand) parts.push(rep.brand + " campo(s) do briefing"); toast(parts.length ? "Mesclado: " + parts.join(", ") + ". Recarregando..." : "Já estava igual. Nada novo para juntar.", 3500); if (parts.length) setTimeout(() => location.reload(), 1600); };
+    const syncFile = h("input", { type: "file", accept: ".json,.txt,application/json,text/plain", class: "hidden" });
+    syncFile.onchange = async () => { try { const f = syncFile.files[0]; syncFile.value = ""; if (!f) return; if (f.size > 30e6) throw new Error("Arquivo muito grande."); syncDone(this.syncMerge(await this.syncDecode(await f.text()))); } catch (e) { toast(e.message || "Não consegui sincronizar.", 4500); } };
+    const syncBox = h("textarea", { placeholder: "Ou cole aqui o código copiado do outro aparelho (começa com JSYNC)", rows: "3", spellcheck: "false", style: "width:100%;min-height:72px;border-radius:12px;padding:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:13px;resize:vertical" });
+    root.appendChild(grp("Sincronizar celular e notebook",
+      row(h("small", { text: "Junta o que cada aparelho sabe: conversas, memória, notas, projetos e briefing da marca. Ele só acrescenta o que falta, não apaga nem troca o que já existe. Passo a passo: 1) No aparelho que tem mais coisas, toque em Enviar. 2) Mande o arquivo para o outro (AirDrop, WhatsApp, e-mail ou Drive). 3) No outro, toque em Receber e escolha o arquivo. Para ficar igual nos dois, faça o caminho de volta uma vez. As chaves (Gemini, OpenAI, loja) não vão no arquivo: ele só leva conhecimento." }),
+        h("div", { class: "btnrow" },
+          h("button", { type: "button", class: "go", text: "Enviar para outro aparelho", onclick: async () => {
+            try { const obj = this.syncPack(), json = JSON.stringify(obj), name = "jarvis-sync.json", f = new File([json], name, { type: "application/json" });
+              if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: "Jarvis: sincronização" }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+              downloadJSON(name, obj); toast("Arquivo baixado. Envie para o outro aparelho.", 3500);
+            } catch (e) { toast(e.message || "Não consegui gerar o arquivo.", 4500); } } }),
+          h("button", { type: "button", class: "v2b", text: "Receber arquivo", onclick: () => syncFile.click() })),
+        h("div", { class: "btnrow" },
+          h("button", { type: "button", class: "v2b", text: "Copiar código", onclick: async () => { try { const c = await this.syncCode(this.syncPack()); if (await copyText(c)) toast("Código copiado (" + Math.round(c.length / 1024) + " KB). Cole no outro aparelho.", 3500); else toast("Não consegui copiar. Use o arquivo.", 3500); } catch (e) { toast(e.message || "Não consegui gerar o código.", 4000); } } }),
+          h("button", { type: "button", class: "v2b", text: "Mesclar o código colado", onclick: async () => { try { if (!syncBox.value.trim()) return toast("Cole o código primeiro.", 2500); syncDone(this.syncMerge(await this.syncDecode(syncBox.value))); } catch (e) { toast(e.message || "Código inválido.", 4500); } } })),
+        syncBox, syncFile)));
     /* ----- Backup ----- */
     const file = h("input", { type: "file", accept: ".json,application/json", class: "hidden" });
     file.onchange = async () => { try { const f = file.files[0]; file.value = ""; if (!f) return; if (f.size > 8e6) throw new Error("Arquivo muito grande."); const n = this.importAll(JSON.parse(await f.text())); toast("Backup importado (" + n + " itens). Recarregando...", 2500); setTimeout(() => location.reload(), 1200); } catch (e) { toast(e.message || "Não consegui importar.", 4500); } };
@@ -8848,7 +8925,7 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
 (function () {
   "use strict";
   const KEY = "fin_tools_v1";
-  const DEF = { roll: 58, gap: 5, mar: 5, rot: 1, pm: 0, fh: 0, dpi: 300,
+  const DEF = { roll: 58, gap: 5, mar: 5, rot: 0, pm: 0, fh: 0, v2: 0, dpi: 300,
     cost: { fw: 28, fh: 30, bw: 0, bh: 0, eff: 100 },
     ht: { mode: "d", lpi: 40, int: 0, thr: 5, lev: 30, rm: "black", tol: 18, inn: 0, solid: 0, col: "#ffffff", w: 28, bg: "#111111", zoom: 0 },
     mock: { fit: "n", color: "#111111", bg: "l", pos: "c", fs: 28, fx: 0, fy: 0, bs: 30, bx: 0, by: 0, view: "f", rm: "black" },
@@ -8857,6 +8934,7 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
   let S, root = null, tool = "mock", arts = [], lay = null, htSrc = null, htWork = null, inkOrig = 1, htName = "", busy = false, uidn = 0, mapC = null;
   const urls = {}, tm = {};
   try { S = mrg(DEF, typeof LS !== "undefined" && LS.json ? LS.json(KEY, {}) : JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { S = mrg(DEF, {}); }
+  if (!S.v2) { S.rot = 0; S.v2 = 1; }
   const save = () => { try { const s = JSON.stringify(S); if (typeof LS !== "undefined" && LS.set) LS.set(KEY, s); else localStorage.setItem(KEY, s); } catch (e) {} };
   const gp = k => k.split(".").reduce((o, p) => o[p], S);
   const sp = (k, v) => { const p = k.split("."), l = p.pop(); p.reduce((o, q) => o[q], S)[l] = v; };
@@ -8918,6 +8996,115 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
     }
     return rest.length ? null : sheets;
   }
+  /* ===== encaixe inteligente: várias ordens × regras de posição, busca da menor altura ===== */
+  const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+  const mulberry = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const SORTK = [a => a.w * a.h, a => Math.max(a.w, a.h), a => a.h, a => a.w, a => a.w + a.h];
+  function orders(L, nRand, seed) {
+    const out = []; SORTK.forEach(k => out.push(L.slice().sort((a, b) => k(b) - k(a)))); const r = mulberry(seed || 1);
+    for (let i = 0; i < nRand; i++) { const k = SORTK[i % SORTK.length], e = 0.12 + 0.18 * r(); out.push(L.map(it => ({ it, v: k(it) * (1 + e * (r() * 2 - 1)) })).sort((a, b) => b.v - a.v).map(q => q.it)); }
+    return out;
+  }
+  function score(rule, f, w, h) { const lw = f.w - w, lh = f.h - h, ss = Math.min(lw, lh), ls = Math.max(lw, lh); return rule === 0 ? [f.y + h, f.x] : rule === 1 ? [ss, ls] : rule === 2 ? [f.w * f.h - w * h, ss] : [ls, ss]; }
+  function runR(arr, W, gap, rot, rule, maxH) {
+    let free = [{ x: 0, y: 0, w: W, h: maxH }], maxY = 0, area = 0; const pl = [], left = [];
+    for (const it of arr) {
+      const iw = it.w + gap, ih = it.h + gap; let b = null;
+      for (const f of free) for (let o = 0; o < (rot && Math.abs(iw - ih) > 1e-9 ? 2 : 1); o++) {
+        const w = o ? ih : iw, h = o ? iw : ih;
+        if (w <= f.w + 1e-9 && h <= f.h + 1e-9) { const sc = score(rule, f, w, h); if (!b || sc[0] < b.s0 - 1e-9 || (Math.abs(sc[0] - b.s0) < 1e-9 && sc[1] < b.s1)) b = { s0: sc[0], s1: sc[1], x: f.x, y: f.y, w, h, o }; }
+      }
+      if (!b) { left.push(it); continue; }
+      pl.push({ it, x: b.x, y: b.y, w: b.w - gap, h: b.h - gap, rot: b.o }); area += it.w * it.h; maxY = Math.max(maxY, b.y + b.h); free = split(free, { x: b.x, y: b.y, w: b.w, h: b.h });
+    }
+    return { pl, left, len: maxY - gap, area };
+  }
+  function stripOne(L, us, gap, rotMode, seed, t0, budget) {
+    const W = us + gap, ords = orders(L, 10, seed), rules = [0, 1, 2], totalA = L.reduce((t, x) => t + x.w * x.h, 0); let best = null;
+    for (const o of ords) { const r = runR(o, W, gap, rotMode, 0, 1e6); if (!best || r.len < best.len) best = r; }
+    let lo = Math.max(totalA / us, ...L.map(x => rotMode ? Math.min(x.w, x.h) : x.h)), hi = best.len;
+    const trial = H => { for (const o of ords) for (const ru of rules) { if (nowMs() - t0 > budget) return null; const r = runR(o, W, gap, rotMode, ru, H + gap); if (!r.left.length) return r; } return null; };
+    for (let it = 0; it < 10 && hi - lo > 0.4 && nowMs() - t0 < budget; it++) { const mid = (lo + hi) / 2, r = trial(mid); if (r) { if (r.len < best.len) best = r; hi = Math.min(mid, r.len); } else lo = mid; }
+    return best;
+  }
+  function packStrip(L, us, gap, rot, seed, budget) {
+    const t0 = nowMs(), n = stripOne(L, us, gap, false, seed, t0, budget * (rot ? 0.5 : 1));
+    if (!rot) return n; const r = stripOne(L, us, gap, true, seed, nowMs(), budget * 0.5);
+    return r.len < n.len * 0.97 ? r : n;
+  }
+  function multiOne(L, us, gap, rotMode, maxH, seed, budget, nRand) {
+    let rest = L.slice(); const sheets = [], W = us + gap; let guard = 0;
+    while (rest.length && guard++ < 80) {
+      const t0 = nowMs(), tb = budget / Math.max(1, Math.ceil(rest.reduce((t, x) => t + x.w * x.h, 0) / (us * maxH))); let best = null;
+      outer: for (const o of orders(rest, nRand || 8, seed + guard)) for (const ru of [0, 1, 2, 3]) {
+        const r = runR(o, W, gap, rotMode, ru, maxH); if (!best || r.area > best.area + 1e-6 || (Math.abs(r.area - best.area) < 1e-6 && r.len < best.len)) best = r;
+        if (!r.left.length && nowMs() - t0 > tb * 0.3) break outer; if (nowMs() - t0 > tb) break outer;
+      }
+      if (!best.pl.length) return null; sheets.push(best); rest = best.left;
+    }
+    return rest.length ? null : sheets;
+  }
+  function packSheetsX(L, us, gap, rot, maxH, seed, budget) {
+    const t0 = nowMs(), need = Math.max(1, Math.ceil(L.reduce((t, x) => t + x.w * x.h, 0) / (us * maxH) - 1e-9)); let bn = null, br = null;
+    const better = (a, b) => !b || a.length < b.length || (a.length === b.length && a[a.length - 1].len < b[b.length - 1].len - 1e-6);
+    for (let at = 0; at < 2000; at++) {
+      const n = multiOne(L, us, gap, false, maxH, seed + at * 101, Math.max(250, budget / 5), at ? 30 : 8); if (n && better(n, bn)) bn = n;
+      if (rot) { const r = multiOne(L, us, gap, true, maxH, seed + at * 101, Math.max(250, budget / 5), at ? 30 : 8); if (r && better(r, br)) br = r; }
+      if ((bn && bn.length <= need) || nowMs() - t0 > budget) break;
+    }
+    return br && (!bn || br.length < bn.length) ? br : bn;
+  }
+
+  /* ===== ENCAIXE v2: maiores primeiro + busca local (enche a folha 1 antes de abrir a 2; só gira se compensar) ===== */
+  function decodeM(order, W, gap, rot, rule, maxH) {
+    const bins = [], pen = 0.06;
+    for (const it of order) {
+      const iw = it.w + gap, ih = it.h + gap; let done = false;
+      for (let bi = 0; bi <= bins.length && !done; bi++) {
+        if (bi === bins.length) bins.push({ free: [{ x: 0, y: 0, w: W, h: maxH }], pl: [], maxY: 0 });
+        const bin = bins[bi]; let b = null;
+        for (const f of bin.free) for (let o = 0; o < (rot && Math.abs(iw - ih) > 1e-9 ? 2 : 1); o++) {
+          const w = o ? ih : iw, h = o ? iw : ih;
+          if (w <= f.w + 1e-9 && h <= f.h + 1e-9) { const sc = score(rule, f, w, h), s0 = sc[0] * (o ? 1 + pen : 1) + (o ? pen * 3 : 0); if (!b || s0 < b.s0 - 1e-9 || (Math.abs(s0 - b.s0) < 1e-9 && sc[1] < b.s1)) b = { s0, s1: sc[1], x: f.x, y: f.y, w, h, o }; }
+        }
+        if (b) { bin.pl.push({ it, x: b.x, y: b.y, w: b.w - gap, h: b.h - gap, rot: b.o }); bin.maxY = Math.max(bin.maxY, b.y + b.h); bin.free = split(bin.free, { x: b.x, y: b.y, w: b.w, h: b.h }); done = true; }
+        else if (!bin.pl.length) return null;
+      }
+    }
+    bins.forEach(b => { b.len = b.maxY - gap; });
+    return bins;
+  }
+  function costM(bins, totalA) { const last = bins[bins.length - 1]; let soft = 0; for (const p of last.pl) soft += (p.y + p.h) * p.w * p.h; return (bins.length - 1) * 1e6 + last.len * 100 + soft / Math.max(1, totalA); }
+  const SORTM = [a => a.w * a.h, a => Math.max(a.w, a.h), a => a.h, a => a.w, a => a.w + a.h];
+  async function searchM(L, us, gap, rot, maxH, seed, budget, tok) {
+    const W = us + gap, rnd = mulberry(seed || 1), totalA = L.reduce((t, x) => t + x.w * x.h, 0), t0 = nowMs(), n = L.length;
+    let best = null, bestC = Infinity, bestOrd = null, bestRule = 0;
+    const tryOrd = (ord, rule) => { const r = decodeM(ord, W, gap, rot, rule, maxH); if (!r) return Infinity; const c = costM(r, totalA); if (c < bestC - 1e-9) { bestC = c; best = r; bestOrd = ord; bestRule = rule; } return c; };
+    for (const k of SORTM) { const ord = L.slice().sort((a, b) => k(b) - k(a)); for (let ru = 0; ru < 4; ru++) tryOrd(ord, ru); }
+    if (!best) return null;
+    let cur = bestOrd.slice(), curC = bestC, curRule = bestRule, it = 0, lastY = nowMs();
+    while (n > 1 && nowMs() - t0 < budget) {
+      it++; const nx = cur.slice(), m = rnd(); let rule = curRule;
+      if (m < .45) { const i = (rnd() * n) | 0, j = (rnd() * n) | 0, t = nx[i]; nx[i] = nx[j]; nx[j] = t; }
+      else if (m < .8) { const i = (rnd() * n) | 0, j = (rnd() * n) | 0, x = nx.splice(i, 1)[0]; nx.splice(j, 0, x); }
+      else if (m < .9) { let i = (rnd() * n) | 0, j = (rnd() * n) | 0; if (i > j) { const t = i; i = j; j = t; } const seg = nx.slice(i, j + 1).reverse(); nx.splice(i, seg.length, ...seg); }
+      else rule = (rnd() * 4) | 0;
+      const c = tryOrd(nx, rule);
+      if (c <= curC + 1e-9 || rnd() < 0.015) { cur = nx; curC = c; curRule = rule; }
+      if (it % 400 === 0 && rnd() < .3) { cur = bestOrd.slice(); curC = bestC; curRule = bestRule; }
+      if (nowMs() - lastY > 40) { await tick(); lastY = nowMs(); if (tok != null && tok !== dtfTok) return null; }
+    }
+    return best;
+  }
+  async function packSmart(L, us, gap, rot, maxH, seed, budget, tok) {
+    const a = await searchM(L, us, gap, false, maxH, seed, rot ? budget * .5 : budget, tok);
+    if (!rot) return a;
+    const b = await searchM(L, us, gap, true, maxH, seed, budget * .5, tok);
+    if (!a) return b; if (!b) return a;
+    if (b.length < a.length) return b;
+    if (b.length === a.length && b[b.length - 1].len < a[a.length - 1].len * 0.96) return b;
+    return a;
+  }
   function items() {
     const us = S.roll - 2 * S.mar / 10, gap = S.gap / 10, usH = S.fh > 0 ? S.fh - 2 * S.mar / 10 : 1e9, L = [], notes = [];
     if (!(S.roll > 0) || us <= 0.5) return { err: "Informe a largura do rolo (e uma margem menor que ela)." };
@@ -8928,6 +9115,8 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
       if (!fits(w, h)) { const k = Math.max(Math.min(us / w, usH / h), S.rot ? Math.min(us / h, usH / w) : 0); w *= k; h *= k; notes.push(esc(a.name) + " era grande demais para o rolo/folha e foi reduzida para " + f1(w) + " × " + f1(h) + " cm."); }
       a.fw = w; a.fh = h;
       for (let i = 0; i < Math.max(1, Math.round(a.qty)); i++) L.push({ a, w, h });
+      { const q = Math.max(1, Math.round(a.qty)), k = Math.floor((us + gap) / (w + gap) + 1e-9);
+        if (k >= 1 && q >= k + 1 && (w + gap) * (k + 1) <= (us + gap) * 1.1) { const nw = (us + gap) / (k + 1) - gap; notes.push(esc(a.name) + ": se a largura for de " + f1(w) + " para " + f1(Math.floor(nw * 10) / 10) + " cm, cabem " + (k + 1) + " lado a lado e sobra bem menos espaço."); } }
     }
     if (L.length > 400) return { err: "Muitas estampas (" + L.length + "). O limite é 400 por arquivo." };
     return { L, us, gap, notes };
@@ -8976,6 +9165,13 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
     if (x1 < 0) return null; if (!x0 && !y0 && x1 === w - 1 && y1 === h - 1) return c;
     const n = document.createElement("canvas"); n.width = x1 - x0 + 1; n.height = y1 - y0 + 1; n.getContext("2d").drawImage(c, x0, y0, n.width, n.height, 0, 0, n.width, n.height); return n;
   }
+  function trimStrict(c) {
+    const w = c.width, h = c.height, d = c.getContext("2d").getImageData(0, 0, w, h).data, cc = new Uint32Array(w), rc = new Uint32Array(h);
+    for (let y = 0; y < h; y++) { let o = y * w * 4 + 3; for (let x = 0; x < w; x++, o += 4) if (d[o] > 24) { cc[x]++; rc[y]++; } }
+    const first = (a, n) => { for (let i = 0; i < n; i++) if (a[i] >= 3) return i; return -1; }, last = (a, n) => { for (let i = n - 1; i >= 0; i--) if (a[i] >= 3) return i; return -1; };
+    let x0 = first(cc, w), x1 = last(cc, w), y0 = first(rc, h), y1 = last(rc, h); if (x0 < 0 || y0 < 0) return trim(c); if (!x0 && !y0 && x1 === w - 1 && y1 === h - 1) return c;
+    const n = document.createElement("canvas"); n.width = x1 - x0 + 1; n.height = y1 - y0 + 1; n.getContext("2d").drawImage(c, x0, y0, n.width, n.height, 0, 0, n.width, n.height); return n;
+  }
   function hasAlpha(c) { const s = Math.max(1, Math.floor(Math.max(c.width, c.height) / 200)), w = Math.ceil(c.width / s), h = Math.ceil(c.height / s), t = document.createElement("canvas"); t.width = w; t.height = h; const x = t.getContext("2d"); x.drawImage(c, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true; return false; }
   function thumb(c) { const t = document.createElement("canvas"); t.width = 64; t.height = 64; const k = Math.min(64 / c.width, 64 / c.height), w = c.width * k, h = c.height * k; t.getContext("2d").drawImage(c, (64 - w) / 2, (64 - h) / 2, w, h); return t; }
 
@@ -8984,7 +9180,7 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
     let bad = 0;
     for (const f of files) {
       try {
-        const c = trim(toCanvas(await loadImg(f), 3000)); if (!c) { bad++; continue; }
+        const c = trimStrict(toCanvas(await loadImg(f), 3000)); if (!c) { bad++; continue; }
         const us = Math.max(1, S.roll - 2 * S.mar / 10);
         arts.push({ id: "a" + (++uidn), name: f.name.replace(/\.[^.]+$/, "") || "Estampa", cv: c, w: c.width, h: c.height, wcm: Math.round(Math.min(28, us) * 10) / 10, qty: 1, th: thumb(c) });
       } catch (e) { bad++; }
@@ -9000,14 +9196,16 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
       '<label class="fin-f" style="margin:0"><span>Quantidade</span><input inputmode="numeric" data-a="q" data-id="' + a.id + '" value="' + a.qty + '"></label></div>').join("") + '<button class="fin-btn ghost block" data-ft="clear">Limpar todas</button>';
     L.querySelectorAll(".fin-item").forEach((el, i) => { el.querySelector(".ft-th").appendChild(arts[i].th); });
   }
-  function dtfNow() {
+  let dtfSeed = 1, dtfTok = 0;
+  async function dtfNow(again) {
     const res = $("dtfRes"); clearDl("dtfDl"); if (!res) return;
     res.hidden = !arts.length; lay = null; if (!arts.length) return;
     const r = items(), st = $("dtfStats"), box = $("dtfSheets"), btn = $("dtfGo"), bad = m => { st.innerHTML = '<div class="fin-alert"><em>⚠️</em><span>' + m + "</span></div>"; box.innerHTML = ""; btn.disabled = true; };
     if (r.err) return bad(r.err);
-    const area = r.L.reduce((t, x) => t + x.w * x.h, 0), fixed = S.fh > 0; let sheets;
-    if (fixed) { const sh = packSheets(r.L, r.us, r.gap, S.rot, S.fh - 2 * S.mar / 10 + r.gap); if (!sh) return bad("Não foi possível encaixar nessa altura. Confira as medidas."); sheets = sh.map(q => ({ pl: q.pl, used: q.len + 2 * S.mar / 10, len: S.fh })); }
-    else { const b = packAll(r.L, r.us, r.gap, S.rot); if (!b) return bad("Não foi possível encaixar. Confira as medidas."); const len = b.len + 2 * S.mar / 10; sheets = [{ pl: b.pl, used: len, len }]; }
+    const tok = ++dtfTok; if (again === true) dtfSeed++; st.innerHTML = '<div class="ft-pulse">Pensando no melhor encaixe…</div>'; btn.disabled = true; await tick(); await tick(); if (tok !== dtfTok) return;
+    const budget = again === true ? 7000 : 2200, area = r.L.reduce((t, x) => t + x.w * x.h, 0), fixed = S.fh > 0; let sheets;
+    if (fixed) { const sh = await packSmart(r.L, r.us, r.gap, S.rot, S.fh - 2 * S.mar / 10 + r.gap, dtfSeed, budget, tok); if (tok !== dtfTok) return; if (!sh) return bad("Não foi possível encaixar nessa altura. Confira as medidas."); sheets = sh.map(q => ({ pl: q.pl, used: q.len + 2 * S.mar / 10, len: S.fh })); }
+    else { const bb = await packSmart(r.L, r.us, r.gap, S.rot, 1e6, dtfSeed, budget, tok); if (tok !== dtfTok) return; const b = bb && bb[0]; if (!b) return bad("Não foi possível encaixar. Confira as medidas."); const len = b.len + 2 * S.mar / 10; sheets = [{ pl: b.pl, used: len, len }]; }
     sheets.forEach(q => { q.occ = q.pl.reduce((t, p) => t + p.w * p.h, 0) / (S.roll * q.len) * 100; });
     lay = { sheets }; const tot = sheets.reduce((t, q) => t + q.len, 0), occ = area / (S.roll * tot) * 100, last = sheets[sheets.length - 1];
     st.innerHTML = '<div class="fin-kv"><span>Estampas no total</span><b>' + r.L.length + "</b></div>" + (fixed ? '<div class="fin-kv"><span>Folhas de ' + f1(S.roll) + " × " + f1(S.fh) + ' cm</span><b>' + sheets.length + "</b></div>" : '<div class="fin-kv"><span>Rolo</span><b>' + f1(S.roll) + " cm × " + f1(tot) + " cm</b></div>") +
@@ -9181,9 +9379,9 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
     root.innerHTML = chips("ftTabs", [["tool", "mock", "Mockup"], ["tool", "dtf", "DTF"], ["tool", "cost", "Custo"], ["tool", "ht", "Half Tone"], ["tool", "ad", "Anúncio"], ["tool", "plan", "Conteúdo"]]) +
       '<section data-p="dtf"><div class="fin-card"><h3>Otimizador de DTF</h3><div class="fin-sub" style="margin:-4px 0 14px">Organiza várias estampas em um único arquivo, preenchendo os espaços vazios, e gera o PNG para o fornecedor.</div>' +
       '<div class="fin-two">' + fld("Largura do rolo", "roll", "cm") + fld("Valor do metro", "pm", "R$") + '</div><div class="fin-two">' + fld("Espaço entre estampas", "gap", "mm") + fld("Margem da borda", "mar", "mm") + '</div>' + fld("Altura do arquivo (0 = automática)", "fh", "cm") + '<div class="fin-sub" style="margin:-6px 0 12px">Com 0, o app usa só a altura necessária. Digite, por exemplo, 100: o arquivo sai com 100 cm e, se não couber tudo, ele cria mais folhas.</div>' +
-      '<label class="fin-sw"><span>Girar estampas em 90°<small>Encaixa melhor e economiza rolo</small></span><input type="checkbox" data-k="rot"' + (S.rot ? " checked" : "") + "></label></div>" +
+      '<label class="fin-sw"><span>Permitir deitar estampas (girar 90°)<small>Desligado: todas ficam em pé. Ligado: só gira se economizar bastante</small></span><input type="checkbox" data-k="rot"' + (S.rot ? " checked" : "") + "></label></div>" +
       '<div class="fin-card"><h3>Estampas</h3><label class="fin-btn block" for="dtfFile" style="cursor:pointer">+ Adicionar estampas</label><input type="file" id="dtfFile" accept="image/*" multiple style="display:none"><div id="dtfList" style="margin-top:12px"></div></div>' +
-      '<div class="fin-card" id="dtfRes" hidden><h3>Resultado</h3><div id="dtfStats"></div><div id="dtfSheets"></div><div class="fin-sub" style="margin:14px 0 8px">Qualidade do PNG</div>' + chips("dtfDpi", [["dpi", 300, "300 DPI"], ["dpi", 200, "200 DPI"], ["dpi", 150, "150 DPI"]]) + '<button class="fin-btn block" id="dtfGo" data-ft="expDtf">Gerar PNG para o fornecedor</button><div id="dtfProg"></div><div id="dtfDl"></div></div></section>' +
+      '<div class="fin-card" id="dtfRes" hidden><h3>Resultado</h3><div id="dtfStats"></div><div id="dtfSheets"></div><div class="fin-sub" style="margin:14px 0 8px">Qualidade do PNG</div>' + chips("dtfDpi", [["dpi", 300, "300 DPI"], ["dpi", 200, "200 DPI"], ["dpi", 150, "150 DPI"]]) + '<button class="fin-btn ghost block" id="dtfAgain" data-ft="dtfagain" style="margin-bottom:10px">🔁 Tentar encaixar de novo (mais tentativas)</button><button class="fin-btn block" id="dtfGo" data-ft="expDtf">Gerar PNG para o fornecedor</button><div id="dtfProg"></div><div id="dtfDl"></div></div></section>' +
       '<section data-p="cost" hidden><div class="fin-card"><h3>Custo por Estampa</h3><div class="fin-sub" style="margin:-4px 0 14px">Calcula quanto cada estampa custa na peça final, pelo valor pago no metro da impressão.</div><div class="fin-two">' + fld("Valor pago no metro", "pm", "R$") + fld("Largura do rolo", "roll", "cm") + '</div>' +
       '<div class="fin-sub" style="margin:2px 0 8px"><b>Frente</b></div><div class="fin-two">' + fld("Largura", "cost.fw", "cm") + fld("Altura", "cost.fh", "cm") + '</div><div class="fin-sub" style="margin:2px 0 8px"><b>Costas</b> (deixe 0 se não tiver)</div><div class="fin-two">' + fld("Largura", "cost.bw", "cm") + fld("Altura", "cost.bh", "cm") + "</div>" + fld("Aproveitamento do rolo (100% = sem perda)", "cost.eff", "%") + '</div><div id="costOut"></div></section>' +
       '<section data-p="ht" hidden><div class="fin-card"><h3>Aplicador de Half Tone</h3><div class="fin-sub" style="margin:-4px 0 14px">Aplica retículas para suavizar a estampa em peças escuras e baixa o PNG em 300 DPI.</div><label class="fin-btn block" for="htFile" style="cursor:pointer">Subir a arte</label><input type="file" id="htFile" accept="image/*" style="display:none"><div class="fin-sub" id="htInfo" style="margin-top:10px">PNG com fundo transparente funciona melhor.</div></div>' +
@@ -9211,7 +9409,7 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
     root.querySelectorAll('input[data-k="' + k + '"]').forEach(x => { if (!d.s && x !== t && x.type !== "checkbox" && x.type !== "range") x.value = String(v).replace(".", ","); });
     root.querySelectorAll('b[data-v="' + k + '"]').forEach(x => { x.textContent = fmtV(k, v); });
     if (k === "ht.solid") $("htColW").hidden = !v;
-    if (k.indexOf("mock.") === 0) { const bk = /^mock\.b[sxy]$/.test(k), fk = /^mock\.f[sxy]$/.test(k); if (bk && S.mock.view === "f") { S.mock.view = "b"; save(); setOn(); } else if (fk && S.mock.view === "b") { S.mock.view = "f"; save(); setOn(); } if (k === "mock.color") setOn(); if (mk.on) later("mk", () => { mkRender(); clearDl("mkDl"); }, 30); } else if (/^(roll|gap|mar|rot|pm|fh)$/.test(k)) { later("dtf", dtfNow); costNow(); } else if (k.indexOf("cost.") === 0) costNow(); else if (k === "ht.tol" || k === "ht.inn") later("htp", htProc, 220); else if (k.indexOf("ht.") === 0) later("ht", htDraw, 120);
+    if (k.indexOf("mock.") === 0) { const bk = /^mock\.b[sxy]$/.test(k), fk = /^mock\.f[sxy]$/.test(k); if (bk && S.mock.view === "f") { S.mock.view = "b"; save(); setOn(); } else if (fk && S.mock.view === "b") { S.mock.view = "f"; save(); setOn(); } if (k === "mock.color") setOn(); if (mk.on) later("mk", () => { mkRender(); clearDl("mkDl"); }, 30); } else if (/^(roll|gap|mar|rot|pm|fh)$/.test(k)) { later("dtf", dtfNow, 450); costNow(); } else if (k.indexOf("cost.") === 0) costNow(); else if (k === "ht.tol" || k === "ht.inn") later("htp", htProc, 220); else if (k.indexOf("ht.") === 0) later("ht", htDraw, 120);
   }
   function onChg(e) {
     const t = e.target, fl = t.files && Array.from(t.files); if (!fl || !fl.length) return;
@@ -9240,7 +9438,7 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
     else if (a === "pobj") { S.plan.obj = v; save(); setOn(); } else if (a === "pplat") { S.plan.plat = v; save(); setOn(); }
     else if (a === "pday") { const q = S.plan.days; S.plan.days = q.indexOf(v) > -1 ? q.replace(v, "") : q + v; save(); setOn(); }
     else if (a === "cpy") { copyTxt(cp[+b.dataset.i] || ""); toastS("Copiado!", 1400); }
-    else if (a === "expDtf") expDtf();
+    else if (a === "dtfagain") dtfNow(true); else if (a === "expDtf") expDtf();
     else if (a === "expHt") expHt();
   }
   /* ================= 4. MOCKUP DE CAMISA ================= */
@@ -9544,7 +9742,7 @@ const ARTTH = {"1": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkG
       '<div class="fin-sub" id="arToneT" style="margin:2px 0 8px">Cor do estilo</div><div class="fin-chips" id="arTone"></div><button class="fin-btn block" id="arGo" data-ft="arcreate">🎨 Criar arte</button><button class="fin-btn ghost block" id="arAgain" data-ft="arseed" style="margin-top:10px">🔄 Outra versão</button><div class="ft-pv" style="margin-top:14px"><canvas id="arCv" class="ft-cv" width="1080" height="1350"></canvas><div class="ft-anim" id="arAnim" hidden><canvas id="arAc" width="500" height="500"></canvas><div class="ft-scan"></div><div class="ft-atx" id="arAt"></div><div class="ft-abar"><i></i></div></div></div><div id="arDl"></div></div>';
   }
 
-  window.FinTools = { mount(hold) { if (!root) build(); hold.appendChild(root); showTool(tool); }, _t: { work: () => htWork, packSheets, packAll, run, split, htRegion, htOpts, pngStream, hs, S: () => S } };
+  window.FinTools = { mount(hold) { if (!root) build(); hold.appendChild(root); showTool(tool); }, _t: { work: () => htWork, packSheets, packAll, packStrip, packSheetsX, run, split, htRegion, htOpts, pngStream, hs, S: () => S } };
 })();
 
 </script>
