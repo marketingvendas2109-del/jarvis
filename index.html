@@ -729,6 +729,7 @@ html.no-motion .v2ring.spin,html.no-motion .v2ring.spin:after,html.no-motion .v2
 @keyframes v3in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
 @keyframes v3caret{0%,100%{opacity:1;transform:scaleY(1)}50%{opacity:.25;transform:scaleY(.82)}}
 @keyframes v3word{0%{opacity:0}100%{opacity:1}}
+@keyframes v3blk{0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:none}}
 @keyframes v3pop{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
 @keyframes v3shim{0%{background-position:-200% 0}100%{background-position:200% 0}}
 @keyframes v3slide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
@@ -832,8 +833,12 @@ html[data-theme=light] #cvPanel{background:#fff!important}
 
 /* escrita ao vivo: cada palavra nova surge com um brilho e assenta */
 .v3w{display:inline;animation:v3word .55s ease-out both}
+.m.a .bub{line-height:1.72;letter-spacing:.003em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-synthesis:none}
+.bub p{margin:0 0 .9em}.bub li{margin:.4em 0}
+.bub h2,.bub h3{font-weight:700;letter-spacing:-.005em}.bub h2{font-size:1.34em}.bub h3{font-size:1.2em}.bub h4,.bub h5{font-size:1.04em}
+.bub .tbc td,.bub .tbc th{font-size:.94em}.callout .co-b{line-height:1.65}
 .lv mark,.bub mark,.cv-read mark{background:linear-gradient(180deg,transparent 52%,rgba(250,204,21,.5) 52%);color:inherit;padding:0 3px;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-html.no-motion .v3w{animation:none!important}
+html.no-motion .v3w,html.no-motion #msgs .lv>*,html.no-motion #msgs .lv li{animation:none!important}
 @media (prefers-reduced-motion:reduce){.v3w{animation:none!important}}
 
 .v3retry{margin-top:10px}
@@ -971,7 +976,7 @@ html[data-theme=light] #graph .ghint{color:rgba(205,215,255,.72)!important}
 <style id="v13c">
 .v13ch{display:flex;flex-wrap:wrap;gap:6px}.v13ch button,.v13b{border:1px solid var(--line);background:var(--glass);color:inherit;border-radius:999px;padding:8px 13px;font:600 13px var(--sans)}
 .v13ch button.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
-#msgs{--txs:inherit}#msgs .m.a .bub{font-size:var(--txs)}
+#msgs{--txs:var(--fs)}#msgs .m.a .bub{font-size:var(--txs)}
 #msgs.fx-serif .m.a .bub{font-family:Georgia,"Times New Roman",serif}#msgs.fx-mono .m.a .bub{font-family:ui-monospace,Menlo,Consolas,monospace}
 #msgs.tx-sepia .m.a .bub{background:#f3e9d2;color:#3a2e1c;padding:12px 14px;border-radius:16px}
 #msgs.tx-paper .m.a .bub{background:#fbfbf8;color:#1d1d1f;padding:12px 14px;border-radius:16px;box-shadow:0 1px 0 rgba(0,0,0,.06)}
@@ -1085,7 +1090,7 @@ mark.v13d{background:color-mix(in srgb,#10b981 28%,transparent);border-radius:4p
           <div class="li col"><b>Estilo do fundo</b><div class="seg" id="uBg"><button type="button" data-v="aurora">Aurora</button><button type="button" data-v="solid">Sólido</button><button type="button" data-v="grid">Grade</button><button type="button" data-v="dots">Pontos</button></div></div>
         </div></div>
         <div class="grp"><div class="gt">Texto e balões</div><div class="gl">
-          <div class="li col"><div class="spread"><b>Tamanho do texto</b><span class="val" id="uFsV"></span></div><input type="range" id="uFs" min="14" max="20" step="1"></div>
+          <div class="li col"><div class="spread"><b>Tamanho do texto</b><span class="val" id="uFsV"></span></div><input type="range" id="uFs" min="14" max="26" step="1"></div>
           <div class="li col"><b>Fonte</b><div class="seg" id="uFont"><button type="button" data-v="system">Padrão</button><button type="button" data-v="elegant">Elegante</button><button type="button" data-v="tech">Técnica</button><button type="button" data-v="soft">Suave</button></div></div>
           <div class="li col"><b>Balões da conversa</b><div class="seg" id="uBub"><button type="button" data-v="round">Redondo</button><button type="button" data-v="sharp">Reto</button><button type="button" data-v="glass">Vidro</button></div></div>
         </div></div>
@@ -1454,7 +1459,7 @@ const ICONS = {
 /* Valores padrão de todos os ajustes salvos (mesmas chaves do localStorage de antes) */
 const DEFAULTS = {
   ui_skin: "hud", hud_goal: "10000", hud_low: "5",
-  ui_acc: "blue", ui_accc: "#3b82f6", ui_avatar: "face", ui_avc: "auto", ui_glow: "100", ui_bg: "aurora", ui_font: "system", ui_bub: "round", face_q: "mid", face_move: "100", ui_fs: "16", ui_blur: "22", ui_orb: "1", ui_motion: "1", ui_quick: "1", ui_acts: "1",
+  ui_acc: "blue", ui_accc: "#3b82f6", ui_avatar: "face", ui_avc: "auto", ui_glow: "100", ui_bg: "aurora", ui_font: "system", ui_bub: "round", face_q: "mid", face_move: "100", ui_fs: "18", ui_blur: "22", ui_orb: "1", ui_motion: "1", ui_quick: "1", ui_acts: "1",
   enter_send: "1", mem_live: "1", u_name: "", u_addr: "", u_pers: "mordomo", u_len: "normal",
   ai_temp: "0.8", ai_model: "", ai_extra: "", gemini_key: "", jarvis_mode: "normal", img_on: "1", img_model: "",
   speak_replies: "0", stt_mode: "gemini", stt_sil: "0.7", show_lat: "0", wake_on: "0", wake_mini: "1", call_design: "hud", call_clock: "1", call_info: "1", call_quick: "1", call_caps: "0", voice_len: "normal", web_search: "1",
@@ -2145,7 +2150,7 @@ function buildSystem(o) {
     }[cfg("voice_len")] || "") : "",
     o.audio ? "O usuário falou por ÁUDIO. COMECE a resposta SEMPRE com uma linha [[OUVI:o que ele disse, palavra por palavra]] e, logo depois, responda normalmente (essa linha é só de controle; nunca a explique nem a mencione). Se o áudio não tiver fala compreensível, responda apenas [[OUVI:]]." : ""
   ];
-  parts.push(RULES(), ideasPrompt(ctx), "Não crie enquetes, questionários, formulários ou alternativas para marcar, inclusive para prompts. Entregue diretamente o resultado. Pergunte em texto livre só quando indispensável. Preserve confirmações de segurança.");
+  parts.push(RULES(), ideasPrompt(ctx), (window.V15 ? V15.block(ctx) : ""), "Não crie enquetes, questionários, formulários ou alternativas para marcar, inclusive para prompts. Entregue diretamente o resultado. Pergunte em texto livre só quando indispensável. Preserve confirmações de segurança.");
   parts.splice(1, 0, V2.POLICY);
   parts.push(ctx.priv ? "" : V2UI.briefBlock(ctx), ctx.priv ? "" : Mem.block(ctx.text, ctx.chatId), ctx.hasImage ? V2.IMAGE_POLICY : "", V3.sysExtra(ctx), V2.tail(ctx));
   return parts.filter(Boolean).join("\n\n");
@@ -6416,12 +6421,30 @@ const Diag = {
 };
 
 /* ---------- resposta ao vivo (com ritmo próprio: dá para ver a escrita) ---------- */
-const WRITE_RATES = { 1: 20, 2: 38, 3: 66 }, WRITE_LAG = { 1: 1.5, 2: 1.0, 3: .65 }, WRITE_DRAIN = { 1: 1400, 2: 900, 3: 550 };      /* palavras por segundo e atraso máximo (s): lenta, normal, rápida */
+const WRITE_RATES = { 1: 3, 2: 5, 3: 9 }, WRITE_LAG = { 1: 1.2, 2: .8, 3: .5 }, WRITE_DRAIN = { 1: 1800, 2: 1200, 3: 800 };      /* agora em BLOCOS por segundo */      /* palavras por segundo e atraso máximo (s): lenta, normal, rápida */
 function fixPartial(t) { let x = String(t); if ((x.match(/```/g) || []).length % 2) x += "\n```"; const y = x.replace(/```[\s\S]*?```/g, ""); const ob = (y.match(/\*\*/g) || []).length % 2, om = (y.match(/==/g) || []).length % 2; if (ob && om) x += y.lastIndexOf("**") > y.lastIndexOf("==") ? "**==" : "==**"; else if (ob) x += "**"; else if (om) x += "=="; return x; }
+/* divide o texto em blocos (parágrafo, título, item de lista, tabela, citação/destaque, código) e devolve onde cada bloco COMPLETO termina */
+function blockEnds(t, fin) {
+  const L = String(t).split("\n"), offs = []; let o = 0; L.forEach(l => { offs.push(o); o += l.length + 1; });
+  const n = fin ? L.length : L.length - 1, ends = [];
+  const kind = l => /^\s*```/.test(l) ? "f" : /^\s*$/.test(l) ? "b" : /^#{1,6}\s/.test(l) ? "h" : /^\s*([-*_])(\s*\1){2,}\s*$/.test(l) ? "r" : /^\s*>/.test(l) ? "q" : /^\s*\|/.test(l) ? "t" : /^\s*([-*•+]|\d{1,3}[.)])\s+/.test(l) ? "i" : "p";
+  let k = 0;
+  while (k < n) {
+    const kd = kind(L[k]); let e = k + 1;
+    if (kd === "b") { k++; continue; }
+    if (kd === "f") { let j = k + 1; while (j < n && !/^\s*```/.test(L[j])) j++; if (j >= n) break; e = j + 1; }
+    else if (kd === "q" || kd === "t") { while (e < n && kind(L[e]) === kd) e++; }
+    else if (kd === "i") { while (e < n && kind(L[e]) === "p" && /^\s{2,}/.test(L[e])) e++; }
+    else if (kd === "p") { while (e < n && kind(L[e]) === "p") e++; }
+    if (e >= n && !fin) break;
+    ends.push(e < L.length ? offs[e] : t.length); k = e;
+  }
+  return ends;
+}
 const LiveMsg = {
   make() {
     let row = null, pend = "", tm = 0, stat = null, had = false, total = 0, shown = -1, carry = 0, last = 0, finishing = false, dead = false, resolveDrain = null, deadline = 0;
-    const births = [], tokens = t => t.match(/\S+\s*|\s+/g) || [];
+    const births = [], tokens = t => { const ends = blockEnds(t, finishing), out = []; let pv = 0; ends.forEach(e => { out.push(t.slice(pv, e)); pv = e; }); return out; };
     const ensure = () => {
       if (row) return;
       const t = $("thinkRow"); if (t) t.remove(); Think.stop();
@@ -6432,10 +6455,11 @@ const LiveMsg = {
     const render = txt => {
       const stick = V3.stick(); ensure(); had = true;
       const lv = row.querySelector(".lv"); lv.innerHTML = txt.trim() ? md(fixPartial(txt)) : "";
-      const now = Date.now(), len = lv.textContent.length;
-      if (len > total) births.push({ a: total, b: len, t: now }); total = len;
-      while (births.length > 60) births.shift();
-      if (txt.length < 8000) V3.fadeNew(lv, births, now); if (txt.trim()) V3.caret(lv);
+      const now = Date.now(), els = []; Array.from(lv.children).forEach(c => { if (/^(UL|OL)$/.test(c.tagName)) Array.from(c.children).forEach(x => els.push(x)); else els.push(c); });
+      while (total < els.length) births.push({ i: total++, t: now });
+      while (births.length > 80) births.shift();
+      births.forEach(b => { const el = els[b.i], age = now - b.t; if (el && age < 650) { el.style.animation = "v3blk .5s cubic-bezier(.2,.7,.2,1) both"; el.style.animationDelay = (-age) + "ms"; } });
+      if (txt.trim() && !finishing) V3.caret(lv);
       if (stick) scrollEnd();
     };
     const tick = () => { try { tick0(); } catch (e) { console.warn("[escrita]", e); if (!dead) { if (finishing) { shown = 1e9; try { row && (row.querySelector(".lv").innerHTML = md(V3.liveSplit(pend).chat)); } catch (x) {} if (resolveDrain) { resolveDrain(); resolveDrain = null; } } else tm = setTimeout(tick, 80); } } };
@@ -6450,7 +6474,6 @@ const LiveMsg = {
       carry += speed * dt / 1000;
       const n = Math.floor(carry); carry -= n;
       if (n > 0 && backlog > 0) { shown = Math.min(toks.length, shown + n); render(toks.slice(0, shown).join("")); }
-      else if (!row) render("");
       if (finishing && shown >= toks.length) { if (resolveDrain) { resolveDrain(); resolveDrain = null; } return; }
       tm = setTimeout(tick, toks.length > 1400 ? 140 : 40);                                                 /* texto muito longo: desenha menos vezes */
     };
@@ -6635,6 +6658,7 @@ const Research = {
 
 /* migração única: quem ficou no modo "Qualidade" (o antigo padrão) passa para o Equilibrado, que responde bem mais rápido */
 { if (LS.get("v7_migrated", "") !== "1") { if (LS.get("quality_mode", "") === "quality") LS.set("quality_mode", "balanced"); LS.set("v7_migrated", "1"); } }
+{ if (LS.get("v14_read", "") !== "1") { try { if (parseInt(LS.get("ui_fs", "16"), 10) < 18) LS.set("ui_fs", "18"); if (/^(tech|elegant)$/.test(LS.get("ui_font", "system"))) LS.set("ui_font", "system"); if (LS.get("v13_size", "m") === "p") LS.set("v13_size", "m"); LS.set("v14_read", "1"); } catch (e) {} } }
 { if (LS.get("v8_migrated", "") !== "1") { LS.set("quality_mode", "fast"); LS.set("write_speed", "3"); LS.set("v8_migrated", "1"); } }
 
 /*V4-START*/
@@ -7805,7 +7829,7 @@ const V13 = {
     const m = document.getElementById("msgs"); if (!m) return;
     ["sepia", "paper", "contrast", "terminal"].forEach(x => m.classList.toggle("tx-" + x, V13.get("theme") === x));
     ["serif", "mono"].forEach(x => m.classList.toggle("fx-" + x, V13.get("font") === x));
-    m.style.setProperty("--txs", { p: "14.5px", g: "17.5px" }[V13.get("size")] || "inherit");
+    m.style.setProperty("--txs", { p: "calc(var(--fs) * .92)", g: "calc(var(--fs) * 1.12)" }[V13.get("size")] || "var(--fs)");
     m.classList.toggle("no-marks", V13.get("marks") === "0"); m.classList.toggle("no-callouts", V13.get("callouts") === "0");
   },
   /* ---- código colorido ---- */
@@ -9983,6 +10007,221 @@ const TPLS = {"nf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABP4AAAZACAYAA
   }
 
   window.FinTools = { mount(hold) { if (!root) build(); hold.appendChild(root); showTool(tool); }, _t: { work: () => htWork, packRowsBest, packSheets, packAll, packStrip, packSheetsX, run, split, htRegion, htOpts, pngStream, hs, S: () => S } };
+})();
+
+</script>
+<script>
+/* V14 — Jarvis abre a conversa (tarefas prontas do dia) + Missão da semana */
+(function () {
+  "use strict";
+  const D = document, q = id => D.getElementById(id);
+  const day = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+  const weekId = () => { const d = new Date(), x = new Date(d); x.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return x.getFullYear() + "-" + (x.getMonth() + 1) + "-" + x.getDate(); };
+  const get = (k, d) => LS.json(k, d), put = (k, v) => LS.set(k, JSON.stringify(v));
+  const hasKey = () => !!String(cfg("gemini_key") || "").trim();
+  const KL = { post: "📸 Post", venda: "💰 Venda", ousada: "🧪 Ousada" };
+  let busyT = false, busyM = false, openI = 0, errT = "", errM = "", swapping = -1, closing = false;
+
+  const brand = () => { try { const c = V2UI.ctxFrom([{ role: "user", content: "ZENON marca de roupas" }]); return (V2UI.briefBlock(c) + "\n" + (Brain.asPromptFor("ZENON marca de roupas", true) || "")).slice(0, 3800); } catch (e) { return ""; } };
+  const addHist = (t, st) => { const h = get("v14_hist", []); h.push({ t: String(t).slice(0, 90), st }); put("v14_hist", h.slice(-40)); };
+  const histTxt = () => { const h = get("v14_hist", []), ok = h.filter(x => x.st === "ok").slice(-8).map(x => x.t), no = h.filter(x => x.st === "skip").slice(-8).map(x => x.t); return (ok.length ? "APROVADAS (o gosto dele): " + ok.join(" | ") + ". " : "") + (no.length ? "DESCARTADAS (evite parecidas): " + no.join(" | ") + "." : ""); };
+  const SYS = "Você é o Jarvis, sócio estrategista da ZENON (marca de roupas streetwear do usuário). Pense diferente de todo mundo: descarte o óbvio que qualquer IA ou agência sugeriria (bastidores, enquete, sorteio, trend do momento, 'poste todo dia'), teste cada ideia na cabeça (custo, risco, métrica) e só entregue o que sobreviver. Português do Brasil. Responda SOMENTE com JSON válido, sem texto fora dele e sem crases.";
+  async function ask(prompt) { const raw = await V10.ai(prompt, SYS + "\n\n" + brand() + (window.V15 ? "\n\n" + V15.lessonsOnly() : ""), { maxTokens: 3500, temp: 1 }); const j = V10.json(raw, null); if (!j) throw new Error("resposta fora do formato, tente de novo"); return j; }
+
+  async function genToday(only) {
+    const d = new Date(), wd = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][d.getDay()], m = get("v14_mission", null), cur = get("v14_today", { items: [] }), kind = only == null ? null : (cur.items[only] || {}).k || "post", n = only == null ? 3 : 1;
+    const p = "Hoje é " + wd + ", " + d.toLocaleDateString("pt-BR") + ". " + (m && m.goal && m.week === weekId() ? "Missão da semana: " + m.goal + ". " : "") + histTxt() +
+      "\nCrie " + n + " tarefa(s) PRONTA(S) para o dono da ZENON fazer hoje" + (kind ? ", do tipo \"" + kind + "\"" : ", sendo: 1 do tipo \"post\" (POST de feed: imagem única ou carrossel, NUNCA vídeo nem reels), 1 do tipo \"venda\" (ação para vender ou falar com clientes hoje) e 1 do tipo \"ousada\" (ideia que ninguém do nicho faria, barata de testar)") +
+      ". Cada uma com: t (título curto com 1 emoji), why (por que hoje, 1 frase), cap (texto PRONTO para copiar: legenda completa do post com chamada para ação, ou a mensagem/oferta completa), vis (só no post: o que aparece na imagem ou slide a slide; senão vazio), teste (custo, o que medir e em quanto tempo, 1 frase), k (post, venda ou ousada). Formato: {\"itens\":[{\"t\":\"\",\"why\":\"\",\"cap\":\"\",\"vis\":\"\",\"teste\":\"\",\"k\":\"\"}]}";
+    const j = await ask(p);
+    return (j.itens || []).filter(x => x && x.t).slice(0, n).map(x => ({ t: String(x.t), why: String(x.why || ""), cap: String(x.cap || ""), vis: String(x.vis || ""), teste: String(x.teste || ""), k: kind || (KL[x.k] ? x.k : "post"), st: "new" }));
+  }
+  async function genMission() {
+    const prev = get("v14_mission", null); let pt = "";
+    if (prev && prev.goal) { const dn = (prev.steps || []).filter(s => s.d).length; pt = "Semana passada: meta \"" + prev.goal + "\", feitos " + dn + " de " + (prev.steps || []).length + (prev.retro ? ". Aprendizado: " + String(prev.retro).slice(0, 300) : "") + ". Não repita a mesma meta. "; }
+    const j = await ask(pt + histTxt() + "\nEscolha UMA missão para esta semana da ZENON: a meta única de maior alavanca (nada genérico), mensurável até domingo, com 3 passos concretos e pequenos (o 1º dá para fazer hoje), a métrica que prova que deu certo e o porquê dessa aposta (mecanismo real, não 'engaja mais'). Formato: {\"goal\":\"\",\"why\":\"\",\"metric\":\"\",\"steps\":[\"\",\"\",\"\"]}");
+    if (!j.goal || !Array.isArray(j.steps) || !j.steps.length) throw new Error("missão incompleta, tente de novo");
+    return { week: weekId(), goal: String(j.goal), why: String(j.why || ""), metric: String(j.metric || ""), steps: j.steps.slice(0, 4).map(t => ({ t: String(t), d: 0 })), at: Date.now() };
+  }
+  async function closeWeek() {
+    const m = get("v14_mission", null); if (!m) return;
+    const raw = await V10.ai("Meta da semana: \"" + m.goal + "\" (métrica: " + m.metric + "). Passos feitos: " + (m.steps.filter(s => s.d).map(s => s.t).join("; ") || "nenhum") + ". Não feitos: " + (m.steps.filter(s => !s.d).map(s => s.t).join("; ") || "nenhum") + ".\nFaça o fechamento honesto da semana, curto, com emojis: ✅ o que deu certo, ⚠️ o que travou e a hipótese real do porquê, 🧠 1 aprendizado, 🎯 a aposta da próxima semana. No máximo 8 linhas, texto simples, sem JSON.", "Você é o Jarvis, sócio estrategista da ZENON. Seja direto e honesto, sem enrolação, em português do Brasil.\n\n" + brand(), { maxTokens: 900, temp: .8 });
+    m.retro = String(raw).trim(); m.closed = Date.now(); put("v14_mission", m);
+  }
+
+  async function loadToday(force) {
+    if (busyT || !hasKey()) return; const t = get("v14_today", null);
+    if (!force && t && t.day === day()) return;
+    busyT = true; errT = ""; render();
+    try { const items = await genToday(); if (!items.length) throw new Error("não veio nada, tente de novo"); put("v14_today", { day: day(), items }); openI = 0; } catch (e) { errT = V10.err(e); }
+    busyT = false; render();
+  }
+  async function loadMission(force) {
+    if (busyM || !hasKey()) return; const m = get("v14_mission", null);
+    if (!force && m && m.week === weekId()) return;
+    busyM = true; errM = ""; render();
+    try { put("v14_mission", await genMission()); } catch (e) { errM = V10.err(e); }
+    busyM = false; render();
+  }
+
+  function itemHTML(it, i) {
+    if (it.st === "skip") return "";
+    let h = '<div class="v14i"><div class="v14t" data-a="tog" data-i="' + i + '"><span style="flex:1">' + esc(it.t) + (it.st === "ok" ? " ✅" : "") + '</span><span class="v14b">' + (KL[it.k] || "✨") + "</span></div>";
+    if (swapping === i) h += '<div class="v14ld">Pensando outra ideia…</div>';
+    else if (openI === i) h += '<div class="v14d"><div style="color:var(--dim)">' + esc(it.why) + "</div>" + (it.vis ? '<div style="margin-top:6px"><b>🖼 Visual:</b> ' + esc(it.vis) + "</div>" : "") + '<div class="v14cap">' + esc(it.cap) + "</div><div><b>🧪 Teste:</b> " + esc(it.teste) + '</div><div class="v14bt"><button class="p" data-a="ok" data-i="' + i + '">✅ Aprovar e copiar</button>' + (it.k === "post" ? '<button data-a="art" data-i="' + i + '">🎨 Criar arte</button>' : '<button data-a="dev" data-i="' + i + '">💬 Desenvolver</button>') + '<button data-a="swap" data-i="' + i + '">🔁 Trocar</button><button data-a="skip" data-i="' + i + '">✖ Pular</button></div></div>';
+    return h + "</div>";
+  }
+  function todayHTML() {
+    const t = get("v14_today", null), ok = t && t.day === day(); let h = '<div class="v14c"><div class="v14h"><span>☀️ Hoje na ZENON</span><button class="v14ln" data-a="tref">↻ Novo</button></div>';
+    if (busyT && !ok) h += '<div class="v14ld">Preparando seu dia…</div>';
+    else if (errT && !ok) h += '<div class="v14n">' + esc(errT) + "</div>";
+    else if (ok) { const body = t.items.map(itemHTML).join(""); h += body || '<div style="color:var(--dim)">Tudo resolvido por hoje 🎉 Toque em ↻ Novo se quiser mais.</div>'; }
+    return h + "</div>";
+  }
+  function missionHTML() {
+    const m = get("v14_mission", null), cur = m && m.week === weekId(); let h = '<div class="v14c"><div class="v14h"><span>🎯 Missão da semana</span>' + (cur ? "<small>" + m.steps.filter(s => s.d).length + "/" + m.steps.length + "</small>" : "") + "</div>";
+    if (!cur) { if (busyM) return h + '<div class="v14ld">Escolhendo a missão da semana…</div></div>'; return h + (errM ? '<div class="v14n">' + esc(errM) + "</div>" : "") + '<div class="v14bt"><button class="p" data-a="mnew">🎯 Escolher missão da semana</button></div></div>'; }
+    const done = m.steps.filter(s => s.d).length, pct = Math.round(done / m.steps.length * 100), d = new Date().getDay();
+    h += '<div style="font-weight:700;line-height:1.35">' + esc(m.goal) + '</div><div class="v14bar"><i style="width:' + pct + '%"></i></div>' + m.steps.map((s, i) => '<div class="v14s' + (s.d ? " d" : "") + '" data-a="step" data-i="' + i + '"><span class="v14k">' + (s.d ? "✓" : "") + "</span><span>" + esc(s.t) + "</span></div>").join("") + '<div style="color:var(--dim);margin-top:6px;font-size:.92em">📏 ' + esc(m.metric) + "</div>";
+    if (m.retro) h += '<div class="v14cap">' + esc(m.retro) + "</div>";
+    else { const nd = (d === 4 && done < m.steps.length) ? "⏰ Quinta-feira: faltam " + (m.steps.length - done) + " passo(s). Ainda dá tempo de virar a semana." : (d === 5 && done < 2) ? "🔥 Sexta e só " + done + " feito(s): pegue o passo mais fácil e faça agora." : (d === 0 || d === 6) ? "📅 Fim de semana: hora de fechar a semana e ver o que aprendeu." : ""; if (nd) h += '<div class="v14n">' + nd + "</div>"; }
+    return h + '<div class="v14bt"><button data-a="mchat">💬 Conversar</button>' + (m.retro ? '<button class="p" data-a="mnew">🎯 Nova missão</button>' : '<button ' + ((d === 0 || d === 6) ? 'class="p" ' : "") + 'data-a="mclose">' + (closing ? "Fechando…" : "📊 Fechar semana") + "</button>") + "</div></div>";
+  }
+  function render() {
+    const hero = q("hero"); if (!hero) return; let box = q("v14");
+    if (!box) { box = D.createElement("div"); box.id = "v14"; hero.appendChild(box); box.addEventListener("click", onClick); }
+    box.innerHTML = hasKey() ? todayHTML() + missionHTML() : '<div class="v14c"><div class="v14h">☀️ Jarvis do dia</div><div style="color:var(--dim)">Coloque a chave do Gemini em Ajustes → Jarvis e eu preparo seu dia e sua missão da semana.</div></div>';
+  }
+  async function onClick(e) {
+    const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, i = +b.dataset.i, t = get("v14_today", null), it = t && t.items ? t.items[i] : null, m = get("v14_mission", null);
+    if (a === "tog") { openI = openI === i ? -1 : i; render(); }
+    else if (a === "tref") loadToday(true);
+    else if (a === "ok" && it) { it.st = "ok"; put("v14_today", t); addHist(it.t, "ok"); try { await navigator.clipboard.writeText(it.cap); toast("Copiado ✅ Já pode colar e postar", 2600); } catch (x) { toast("Aprovado ✅", 2000); } render(); }
+    else if (a === "skip" && it) { it.st = "skip"; put("v14_today", t); addHist(it.t, "skip"); openI = -1; render(); }
+    else if (a === "swap" && it) { swapping = i; render(); addHist(it.t, "skip"); try { const n = await genToday(i); if (n[0]) { t.items[i] = n[0]; put("v14_today", t); } } catch (x) { toast(V10.err(x), 3500); } swapping = -1; render(); }
+    else if ((a === "art" || a === "dev") && it) { const txt = a === "art" ? "Crie a arte deste post da ZENON (gere a imagem). Título: " + it.t + "\nVisual: " + it.vis + "\nLegenda: " + it.cap : "Desenvolva esta ideia da ZENON, pronta para eu executar hoje, passo a passo: " + it.t + "\n" + it.cap; sendMessage(txt); }
+    else if (a === "step" && m) { const s = m.steps[i]; if (s) { s.d = s.d ? 0 : Date.now(); put("v14_mission", m); render(); if (m.steps.every(x => x.d)) toast("Missão completa 🏆 Agora é só fechar a semana", 3200); } }
+    else if (a === "mnew") loadMission(true);
+    else if (a === "mclose" && m && !closing) { closing = true; render(); try { await closeWeek(); } catch (x) { toast(V10.err(x), 3500); } closing = false; render(); }
+    else if (a === "mchat" && m) sendMessage("Vamos conversar sobre a minha missão da semana da ZENON: \"" + m.goal + "\". Já fiz " + m.steps.filter(s => s.d).length + " de " + m.steps.length + " passos. Me ajude a destravar o próximo, pensando diferente.");
+  }
+  function boot() {
+    const st = D.createElement("style");
+    st.textContent = "#v14{width:100%;max-width:560px;margin:14px auto 6px;display:flex;flex-direction:column;gap:12px;text-align:left;font-size:15px;line-height:1.5;color:var(--txt)}#hero:has(#v14 .v14c) #heroOrb{width:min(34vw,130px);height:min(34vw,130px)}.v14c{border:1px solid var(--line);background:var(--glass);border-radius:20px;padding:14px 14px 12px;-webkit-backdrop-filter:blur(var(--blur));backdrop-filter:blur(var(--blur))}.v14h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-weight:700;font-size:16px}.v14h small{font-weight:600;color:var(--acc);font-size:13px}.v14i{border-top:1px solid var(--line);padding:10px 0}.v14i:first-of-type{border-top:0}.v14t{display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-weight:600}.v14b{font-size:11px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc);white-space:nowrap;font-weight:700}.v14d{margin-top:8px}.v14cap{white-space:pre-wrap;background:rgba(127,127,170,.14);border-radius:12px;padding:10px 12px;margin:8px 0;overflow-wrap:anywhere}.v14bt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.v14bt button,.v14ln{border:1px solid var(--line);background:var(--glass);border-radius:999px;padding:9px 13px;font:600 13px var(--sans);color:var(--txt);min-height:38px}.v14bt .p{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border:0}.v14bar{height:7px;border-radius:99px;background:rgba(127,127,170,.22);overflow:hidden;margin:8px 0 4px}.v14bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .4s}.v14s{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}.v14s.d span:last-child{opacity:.55;text-decoration:line-through}.v14k{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--acc);display:grid;place-items:center;font-size:14px;margin-top:1px}.v14s.d .v14k{background:var(--acc);color:#fff}.v14n{margin:8px 0;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,#f59e0b 16%,transparent);border:1px solid color-mix(in srgb,#f59e0b 45%,transparent);font-size:14px}.v14ld{color:var(--dim);padding:8px 0;animation:v14p 1.2s ease-in-out infinite}@keyframes v14p{50%{opacity:.4}}";
+    D.head.appendChild(st);
+    setTimeout(() => { render(); loadToday(false); loadMission(false); }, 1200);
+    setInterval(() => { if (!D.hidden) { const t = get("v14_today", null), m = get("v14_mission", null); if (hasKey() && ((!t || t.day !== day()) || (!m || m.week !== weekId()))) { loadToday(false); loadMission(false); } } }, 60000);
+    D.addEventListener("visibilitychange", () => { if (!D.hidden) { render(); loadToday(false); loadMission(false); } });
+  }
+  if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", boot); else boot();
+  window.V14 = { render, loadToday, loadMission };
+})();
+
+</script>
+<script>
+/* V15 — Caderno de lições (aprende com suas correções) + Sócio que discorda */
+(function () {
+  "use strict";
+  const D = document, $$ = id => D.getElementById(id), KEY = "v15_lessons";
+  const get = (k, d) => LS.json(k, d), put = (k, v) => LS.set(k, JSON.stringify(v));
+  const lessons = () => { const l = get(KEY, []); return Array.isArray(l) ? l : []; };
+  const save = l => put(KEY, l.slice(0, 60));
+  const words = s => new Set(norm(s).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 3));
+  const sim = (a, b) => { const A = words(a), B = words(b); if (!A.size || !B.size) return 0; let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return n / Math.min(A.size, B.size); };
+  const CORR = /nao era|nao (foi )?isso|nao[,.!]? (eu )?(quero|queria|pedi|disse)|errad|voce errou|de novo|outra vez|ja (falei|disse)|nao use|nao faca|nao precisa|para de|pare de|nunca |sempre |prefiro|detesto|odeio|nao gostei|muito (longo|curto|seco|grande)|mais (curto|direto|simples)|menos (texto|emoji|enrolacao)|assim nao|a partir de agora|daqui (pra|para) frente|nas proximas vezes|lembre.se|anota (ai|isso)/;
+  const esc2 = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let learning = false;
+
+  function disBlock(mode) {
+    const firm = mode === "firm";
+    return "SÓCIO QUE DISCORDA (modo " + (firm ? "firme" : "equilibrado") + "): você é sócio, não capacho. Antes de executar, avalie o pedido. Se ele for fraco, arriscado, contraditório com as lições do caderno ou com decisões anteriores, desperdiçar dinheiro ou tempo, ou se existir um caminho nitidamente melhor, faça UMA objeção curta (no máximo 2 linhas) e proponha a alternativa melhor. Formato: comece a resposta com '> [!ATENCAO] 🥊 Discordo: <motivo concreto>. Eu faria: <alternativa>.' e depois ENTREGUE o que ele pediu, se for reversível e de baixo risco, para ele escolher sem perder tempo; se for caro, irreversível, apagar algo ou enviar para outras pessoas, pare na objeção e pergunte qual caminho ele prefere. Regras: só discorde com motivo concreto e específico, nunca por reflexo; em pedido bom, simples, factual, de conversa ou criativo sem risco NÃO discorde (zero objeção é normal); no máximo uma objeção por resposta; não repita objeção que ele já rejeitou nesta conversa; se ele disser 'faz assim mesmo', 'sem discutir' ou 'mesmo assim', execute sem objetar. " +
+      (firm ? "Modo firme: também discorde quando houver uma abordagem claramente mais forte, mesmo que o pedido dele não esteja errado." : "Modo equilibrado: discorde só quando o ganho de mudar for grande ou o risco for real.") +
+      (typeof Call !== "undefined" && Call.on ? " Em chamada de voz, faça a objeção em uma frase falada, sem bloco e sem emoji." : "");
+  }
+  function lessonsOnly() {
+    const act = lessons().filter(x => x.on).sort((a, b) => (b.hits || 1) - (a.hits || 1) || b.at - a.at).slice(0, 25);
+    return act.length ? "CADERNO DE LIÇÕES (regras permanentes que o usuário ensinou corrigindo você; siga sempre, a menos que o pedido atual diga o contrário de forma explícita; se uma lição conflitar com o pedido, avise em meia frase):\n" + act.map(x => "- " + x.t).join("\n") : "";
+  }
+  function block() { const out = [lessonsOnly()], dis = LS.get("v15_dis", "soft"); if (dis !== "off") out.push(disBlock(dis)); return out.filter(Boolean).join("\n\n"); }
+
+  function snack(msg, undoId) {
+    let s = $$("v15sn"); if (s) s.remove();
+    s = D.createElement("div"); s.id = "v15sn"; s.innerHTML = "<span>" + esc2(msg) + '</span><span class="v15sb">' + (undoId ? '<button data-a="undo">Desfazer</button>' : "") + '<button data-a="ver">Ver</button></span>';
+    s.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (a === "undo") { save(lessons().filter(x => x.id !== undoId)); refresh(); s.remove(); } else if (a === "ver") { s.remove(); openBook(); } };
+    D.body.appendChild(s); setTimeout(() => { if (s.parentNode) s.remove(); }, 8000);
+  }
+  function addLesson(r, src, manual) {
+    const l = lessons(), dup = l.find(x => sim(x.t, r) >= .7);
+    if (dup) { dup.hits = (dup.hits || 1) + 1; dup.at = Date.now(); dup.on = true; save(l); refresh(); if (!manual) snack("📓 Reforcei: " + dup.t + " (você corrigiu isso " + dup.hits + "x)"); return dup; }
+    const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: r, on: true, at: Date.now(), hits: 1, src: String(src || "").slice(0, 120) };
+    l.unshift(n); save(l); refresh(); if (!manual) snack("📓 Aprendi: " + r, n.id); return n;
+  }
+  async function maybeLearn(text, prev) {
+    const t = String(text || "").trim();
+    if (learning || LS.get("v15_learn", "1") === "0" || t.length < 4 || t.length > 500 || !CORR.test(norm(t))) return;
+    try { if (Priv.isPriv(Chats.id)) return; } catch (e) {}
+    if (!String(cfg("gemini_key") || "").trim()) return;
+    learning = true;
+    try {
+      const raw = await V10.ai("RESPOSTA ANTERIOR DO ASSISTENTE (trecho):\n" + String(prev || "(nenhuma)").slice(0, 700) + "\n\nMENSAGEM DO USUÁRIO:\n" + t + "\n\nA mensagem corrige o assistente ou fixa uma preferência que deve valer em TODAS as conversas futuras? Se sim, escreva a regra em UMA frase imperativa, curta e específica, mas geral o bastante para valer depois (ex.: \"Quando eu pedir post, entregue ideias de feed (imagem ou carrossel), nunca vídeo.\"). Se for só um ajuste desta resposta, um pedido pontual ou não houver regra durável, devolva null. Formato: {\"regra\":\"...\" ou null}", "Você extrai regras permanentes das correções de um usuário. Responda SOMENTE com JSON válido.", { maxTokens: 200, temp: .2, fast: true });
+      const j = V10.json(raw, null), r = j && typeof j.regra === "string" ? j.regra.trim().replace(/^["'“]|["'”]$/g, "") : "";
+      if (r.length >= 8 && r.length <= 220) addLesson(r, t);
+    } catch (e) {} finally { learning = false; }
+  }
+  const lastA = () => { try { for (let i = Chats.log.length - 1; i >= 0; i--) if (Chats.log[i].role === "assistant") return String(Chats.log[i].content || ""); } catch (e) {} return ""; };
+  function hook() {
+    const orig = window.sendMessage; if (typeof orig !== "function" || orig.__v15) return;
+    const w = async function (text, opt) {
+      const n0 = Chats.log.length, prev = lastA(), r = await orig.apply(this, arguments);
+      try {
+        if (Chats.log.length > n0 && !(opt && opt.redo)) {
+          const l = Chats.log[Chats.log.length - 1];
+          if (l && l.role === "assistant" && /🥊/.test(String(l.content))) { LS.set("v15_obj", String((parseInt(LS.get("v15_obj", "0"), 10) || 0) + 1)); refresh(); }
+          maybeLearn(text, prev);
+        }
+      } catch (e) {}
+      return r;
+    };
+    w.__v15 = true; window.sendMessage = w;
+  }
+
+  /* ---------- caderno (tela para ver, ligar, editar e apagar) ---------- */
+  function bookHTML() {
+    const l = lessons().slice().sort((a, b) => (b.on - a.on) || (b.hits || 1) - (a.hits || 1) || b.at - a.at);
+    const rows = l.length ? l.map(x => '<div class="v15r' + (x.on ? "" : " off") + '" data-id="' + x.id + '"><button class="v15t" data-a="tg" aria-label="ligar ou desligar">' + (x.on ? "🟢" : "⚪") + '</button><div class="v15x"><div>' + esc2(x.t) + '</div><small>' + ((x.hits || 1) > 1 ? "corrigido " + x.hits + "x · " : "") + new Date(x.at).toLocaleDateString("pt-BR") + '</small></div><button data-a="ed">✎</button><button data-a="rm">🗑</button></div>').join("") : '<div class="v15e">Ainda vazio. Quando você corrigir o Jarvis (ex.: "não, eu queria post, não vídeo"), ele anota a regra aqui e passa a seguir sempre.</div>';
+    return '<div class="v15hd"><b>📓 Caderno de lições</b><button data-a="x" aria-label="fechar">✕</button></div><div class="v15sub">Regras que o Jarvis aprendeu com suas correções. Ele segue todas as ligadas (🟢).</div><div class="v15list">' + rows + '</div><div class="v15add"><input id="v15in" placeholder="Ensinar uma regra nova…" maxlength="220"><button data-a="add">Adicionar</button></div>';
+  }
+  function openBook() {
+    let m = $$("v15m"); if (!m) { m = D.createElement("div"); m.id = "v15m"; m.innerHTML = '<div class="v15s"></div>'; D.body.appendChild(m); m.onclick = onBook; }
+    m.querySelector(".v15s").innerHTML = bookHTML(); m.classList.add("on");
+  }
+  function onBook(e) {
+    const m = $$("v15m"); if (e.target === m) return m.classList.remove("on");
+    const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, row = b.closest(".v15r"), id = row && row.dataset.id, l = lessons(), it = l.find(x => x.id === id);
+    if (a === "x") return m.classList.remove("on");
+    if (a === "tg" && it) it.on = !it.on;
+    else if (a === "rm" && it) { if (!confirm("Apagar esta lição?")) return; l.splice(l.indexOf(it), 1); }
+    else if (a === "ed" && it) { const v = prompt("Editar a regra:", it.t); if (v && v.trim().length >= 4) it.t = v.trim().slice(0, 220); }
+    else if (a === "add") { const v = $$("v15in").value.trim(); if (v.length < 4) return; save(l); addLesson(v, "", true); openBook(); return; }
+    save(l); refresh(); openBook();
+  }
+  function refresh() {
+    const c = $$("v15cnt"), o = $$("v15objc"), n = lessons().filter(x => x.on).length, ob = parseInt(LS.get("v15_obj", "0"), 10) || 0;
+    if (c) c.textContent = n + (n === 1 ? " regra ativa" : " regras ativas"); if (o) o.textContent = ob ? "Já discordou de você " + ob + (ob === 1 ? " vez" : " vezes") + "." : "Ainda não discordou de nada.";
+  }
+  function injectSettings() {
+    const len = $$("uLen"); if (!len) return false; if ($$("v15set")) return true;
+    const row = len.closest(".li") || len.parentElement;
+    row.insertAdjacentHTML("afterend", '<div class="li col" id="v15set"><b>🥊 Sócio que discorda</b><div class="seg" id="uDis"><button type="button" data-v="off">Desligado</button><button type="button" data-v="soft">Equilibrado</button><button type="button" data-v="firm">Firme</button></div><small id="v15objc" style="color:var(--dim)"></small></div><div class="li col"><div class="spread"><b>📓 Caderno de lições</b><span class="val" id="v15cnt"></span></div><div class="seg" id="uLrn"><button type="button" data-v="1">Aprender sozinho</button><button type="button" data-v="0">Só manual</button></div><div class="seg"><button type="button" id="v15open">Abrir o caderno</button></div></div>');
+    bind.seg("uDis", "v15_dis", "soft"); bind.seg("uLrn", "v15_learn", "1"); $$("v15open").onclick = openBook; refresh(); return true;
+  }
+  function boot() {
+    const st = D.createElement("style");
+    st.textContent = "#v15sn{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(94vw,520px);width:max-content;z-index:96;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;background:var(--sbg,#111a33);border:1px solid var(--line);color:var(--txt);box-shadow:0 10px 36px rgba(0,0,0,.45);font-size:14.5px;line-height:1.45}.v15sb{display:flex;gap:8px;justify-content:flex-end}.v15sb button{border:1px solid var(--line);background:var(--glass);border-radius:999px;padding:7px 13px;font:600 13px var(--sans);color:var(--txt)}#v15m{position:fixed;inset:0;z-index:9992;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}#v15m.on{display:flex}.v15s{width:100%;max-width:560px;max-height:86vh;overflow:auto;background:var(--sbg,#0e1630);color:var(--txt);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.5}.v15hd{display:flex;justify-content:space-between;align-items:center;font-size:18px}.v15hd button{font-size:18px;padding:6px 10px;color:var(--txt)}.v15sub{color:var(--dim);margin:4px 0 10px;font-size:14px}.v15r{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.v15r.off .v15x{opacity:.5}.v15r button{flex:none;padding:6px 8px;font-size:16px;color:var(--txt)}.v15x{flex:1;min-width:0;overflow-wrap:anywhere}.v15x small{color:var(--dim)}.v15e{color:var(--dim);padding:14px 0}.v15add{display:flex;gap:8px;margin-top:12px}.v15add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--glass);border-radius:14px;padding:11px 12px;font-size:15px}.v15add button{border:0;border-radius:14px;padding:0 16px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700}";
+    D.head.appendChild(st); hook(); let n = 0; const t = setInterval(() => { if (injectSettings() || ++n > 20) clearInterval(t); }, 500);
+  }
+  if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", boot); else boot();
+  window.V15 = { block, lessonsOnly, addLesson, hook, openBook, maybeLearn, lessons };
 })();
 
 </script>
