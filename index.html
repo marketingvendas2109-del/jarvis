@@ -2166,7 +2166,7 @@ function buildSystem(o) {
   parts.push(RULES(), ideasPrompt(ctx), (window.V15 ? V15.block(ctx) : ""), "Não crie enquetes, questionários, formulários ou alternativas para marcar, inclusive para prompts. Entregue diretamente o resultado. Pergunte em texto livre só quando indispensável. Preserve confirmações de segurança.");
   parts.splice(1, 0, V2.POLICY);
   parts.push(ctx.priv ? "" : V2UI.briefBlock(ctx), ctx.priv ? "" : Mem.block(ctx.text, ctx.chatId), ctx.hasImage ? V2.IMAGE_POLICY : "", V3.sysExtra(ctx), V2.tail(ctx));
-  parts.push("MODO EXECUTOR (prioridade máxima): se o usuário pediu para FAZER algo (registrar, anotar, cadastrar, ajustar, criar, agendar, calcular, escrever na planilha), execute na hora com as ações [[G:...]], sem pedir permissão, sem perguntar \"posso?\" ou \"confirma?\" e sem explicar como fazer; depois conte em uma frase o que fez. Pergunte só se faltar dado essencial. Exceções: apagar dados e enviar e-mail. Se for pergunta, responda a pergunta em primeiro lugar, sem desviar para estratégia, ideias ou marketing. NÚMEROS: copie exatamente os valores recebidos das ações ou do resumo; nunca arredonde, estime nem recalcule. \"Total de vendas\" = faturamento total em R$ e, na mesma frase, o número de vendas e de peças. Se já deu um número nesta conversa, o próximo tem que ser o mesmo, a menos que os dados tenham mudado.");
+  parts.push("MODO EXECUTOR (prioridade máxima): se o usuário pediu para FAZER algo (registrar, anotar, cadastrar, ajustar, criar, agendar, calcular, escrever na planilha), execute na hora com as ações [[G:...]], sem pedir permissão, sem perguntar \"posso?\" ou \"confirma?\" e sem explicar como fazer; depois conte em uma frase o que fez. Pergunte só se faltar dado essencial. Exceção: enviar e-mail. Apagar ou editar dados do ZENON Finance quando o pedido foi claro: faça na hora, o app guarda uma cópia e o usuário pode dizer desfazer; conte em uma frase o que apagou. Se for pergunta, responda a pergunta em primeiro lugar, sem desviar para estratégia, ideias ou marketing. NÚMEROS: copie exatamente os valores recebidos das ações ou do resumo; nunca arredonde, estime nem recalcule. \"Total de vendas\" = faturamento total em R$ e, na mesma frase, o número de vendas e de peças. Se já deu um número nesta conversa, o próximo tem que ser o mesmo, a menos que os dados tenham mudado.");
   return parts.filter(Boolean).join("\n\n");
 }
 
@@ -2218,7 +2218,7 @@ async function converse(turns, o) {
     try { if (b44On() && !Srv.storeOn() && !Object.keys(LS.json("b44_schema", {})).length) await Promise.race([b44Detect(), new Promise((_, rj) => setTimeout(() => rj(new Error("tempo")), 4000))]); } catch (e) {}
     try { if (gOn() && /planilha|\baba\b|\babas\b|sheet/.test(recent)) await Promise.race([ensureSheetTabs(), new Promise(res => setTimeout(res, 5000))]); } catch (e) {}
   }
-  const writeAsk = /regist|anot|cadastr|baix|ajust|altere|mude|adicion|coloc|lanc|crie|cria |agend|marc(a|ar) |escrev|apag|exclu/.test(recent.slice(-300));
+  const writeAsk = /regist|anot|cadastr|baix|ajust|altere|mude|adicion|coloc|lanc|crie|cria |agend|marc(a|ar) |escrev|apag|exclu|remov|delet|limp|desfaz|zer(e|ar)/.test(recent.slice(-300));
   let actPass = 0;
   const wrapDelta = !integ ? o.onDelta : (o.onDelta ? (r => { if (actPass || /\[\[G:|"a"\s*:/.test(String(r))) return; if (writeAsk && rounds0 === 0 && String(r).length < 400) return; o.onDelta(r); }) : undefined);   /* não mostra respostas "adivinhadas" escritas junto da ação */
   const ouvi = /\[\[OUVI:[\s\S]*?\]\]/;
@@ -8721,9 +8721,9 @@ html.neon .fin-card,html.neon .fin-stat,html.neon .fin-item,html.neon .fin-seg{b
           });
         }
       }
-      D.products = D.products.filter(function (x) { return x.src !== "b44"; }).concat(P);
-      D.sales = D.sales.filter(function (x) { return x.src !== "b44"; }).concat(S);
-      D.notes = D.notes.filter(function (x) { return x.src !== "b44"; }).concat(N);
+      D.products = D.products.filter(function (x) { return x.src !== "b44"; }).concat(P.filter(notTomb));
+      D.sales = D.sales.filter(function (x) { return x.src !== "b44"; }).concat(S.filter(notTomb));
+      D.notes = D.notes.filter(function (x) { return x.src !== "b44"; }).concat(N.filter(notTomb));
       save(); LS.set("fin_last_sync", String(Date.now())); render();
       msg = used.length ? "Importei " + P.length + " produtos, " + S.length + " vendas e " + N.length + " anotações do Base44." : "Conectei, mas não achei tabelas de produtos, vendas ou anotações no Base44.";
       if (!silent) toast(msg, 5200);
@@ -8787,8 +8787,8 @@ html.neon .fin-card,html.neon .fin-stat,html.neon .fin-item,html.neon .fin-seg{b
   function parseDay(v) { return v ? parseTs(String(v).length <= 10 ? v + "T12:00:00" : v) : Date.now(); }
   GOOGLE_ACTIONS.fin_resumo = async function () { var s = stats(); return JSON.stringify({ produtos: D.products.length, vendas: D.sales.length, pecas_vendidas: s.qty, faturamento: r2(s.rev), lucro_total: r2(s.profit), margem_media_pct: r2(s.margin), estoque_pecas: s.stockUnits, estoque_a_custo: r2(s.stockCost), anotacoes: D.notes.length, meses: monthsData(6).map(function (m) { return { mes: m.k, faturamento: r2(m.rev), lucro: r2(m.profit), pecas: m.qty }; }), alertas: alerts().map(function (x) { return x[2]; }) }); };
   GOOGLE_ACTIONS.fin_produtos = async function (a) { var q = fold(a.q || ""), l = D.products.filter(function (p) { return !q || fold(p.name).indexOf(q) > -1; }).slice(0, Math.min(+a.limit || 40, 100)); return JSON.stringify(l.map(function (p) { var m = p.price ? (p.price - p.cost) / p.price * 100 : 0; return { nome: p.name, custo: p.cost, preco: p.price, lucro_por_peca: r2(p.price - p.cost), margem_pct: r2(m), estoque: p.stock }; })); };
-  GOOGLE_ACTIONS.fin_vendas = async function (a) { var mes = a.mes && a.mes !== "tudo" ? String(a.mes).slice(0, 7) : "", q = fold(a.q || ""), l = D.sales.filter(function (x) { return (!mes || ymKey(x.ts) === mes) && (!q || fold(x.name).indexOf(q) > -1); }).sort(function (x, y) { return y.ts - x.ts; }), rev = 0, pr = 0, qt = 0; l.forEach(function (x) { rev += x.price * x.qty; pr += sprofit(x); qt += x.qty; }); return JSON.stringify({ total_vendas: l.length, pecas: qt, faturamento: r2(rev), lucro: r2(pr), itens: l.slice(0, Math.min(+a.limit || 40, 100)).map(function (x) { return { data: ymd(x.ts), produto: x.name, qtd: x.qty, preco: x.price, canal: x.channel || "", lucro: r2(sprofit(x)) }; }) }); };
-  GOOGLE_ACTIONS.fin_notas = async function (a) { var q = fold(a.q || ""), de = a.de ? parseDay(a.de) : 0, ate = a.ate ? parseDay(a.ate) + 864e5 : Infinity, l = D.notes.filter(function (n) { return n.ts >= de && n.ts < ate && (!q || fold(n.text).indexOf(q) > -1); }).sort(function (x, y) { return y.ts - x.ts; }); return JSON.stringify({ total: l.length, notas: l.slice(0, Math.min(+a.limit || 40, 120)).map(function (n) { return { data: ymd(n.ts), texto: String(n.text).slice(0, 400) }; }) }); };
+  GOOGLE_ACTIONS.fin_vendas = async function (a) { var mes = a.mes && a.mes !== "tudo" ? String(a.mes).slice(0, 7) : "", q = fold(a.q || ""), l = D.sales.filter(function (x) { return (!mes || ymKey(x.ts) === mes) && (!q || fold(x.name).indexOf(q) > -1); }).sort(function (x, y) { return y.ts - x.ts; }), rev = 0, pr = 0, qt = 0; l.forEach(function (x) { rev += x.price * x.qty; pr += sprofit(x); qt += x.qty; }); return JSON.stringify({ total_vendas: l.length, pecas: qt, faturamento: r2(rev), lucro: r2(pr), itens: l.slice(0, Math.min(+a.limit || 40, 100)).map(function (x) { return { id: x.id, data: ymd(x.ts), produto: x.name, qtd: x.qty, preco: x.price, canal: x.channel || "", lucro: r2(sprofit(x)) }; }) }); };
+  GOOGLE_ACTIONS.fin_notas = async function (a) { var q = fold(a.q || ""), de = a.de ? parseDay(a.de) : 0, ate = a.ate ? parseDay(a.ate) + 864e5 : Infinity, l = D.notes.filter(function (n) { return n.ts >= de && n.ts < ate && (!q || fold(n.text).indexOf(q) > -1); }).sort(function (x, y) { return y.ts - x.ts; }); return JSON.stringify({ total: l.length, notas: l.slice(0, Math.min(+a.limit || 40, 120)).map(function (n) { return { id: n.id, data: ymd(n.ts), texto: String(n.text).slice(0, 400) }; }) }); };
   GOOGLE_ACTIONS.fin_calc = async function (a) {
     var c = { cost: num(a.custo), extra: num(a.extra), fee: a.taxa === undefined ? D.calc.fee : num(a.taxa), tax: a.imposto === undefined ? D.calc.tax : num(a.imposto), ads: num(a.anuncio), margin: a.margem === undefined ? D.calc.margin : num(a.margem), fixed: num(a.fixos), qty: num(a.qtd) };
     var p = a.preco ? num(a.preco) : idealOf(c); if (!p) return "ERRO: informe 'preco' para analisar ou 'margem' (com as taxas) para achar o preço ideal.";
@@ -8810,12 +8810,88 @@ html.neon .fin-card,html.neon .fin-stat,html.neon .fin-item,html.neon .fin-seg{b
     if (a.nome) ch.push("nome → " + a.nome); if (a.custo !== undefined) ch.push("custo → " + brl(num(a.custo))); if (a.preco !== undefined) ch.push("preço → " + brl(num(a.preco))); if (a.estoque !== undefined) ch.push("estoque → " + Math.round(num(a.estoque)));
     if (!ch.length) return "ERRO: diga o que mudar (nome, custo, preco ou estoque).";
     if (!okWrite("O Jarvis quer ALTERAR " + f.p.name + ":\n" + ch.join("\n") + "\n\nConfirmar?")) return NO;
-    if (a.nome) f.p.name = String(a.nome); if (a.custo !== undefined) f.p.cost = num(a.custo); if (a.preco !== undefined) f.p.price = num(a.preco); if (a.estoque !== undefined) f.p.stock = Math.round(num(a.estoque)); f.p.src = ""; touch();
+    if (a.nome) f.p.name = String(a.nome); if (a.custo !== undefined) f.p.cost = num(a.custo); if (a.preco !== undefined) f.p.price = num(a.preco); if (a.estoque !== undefined) f.p.stock = Math.round(num(a.estoque)); own(f.p); touch();
     return "Produto atualizado: " + f.p.name + " (custo " + brl(f.p.cost) + ", preço " + brl(f.p.price) + ", estoque " + f.p.stock + ").";
   };
-  try { Object.assign(ACT_LABELS, { fin_resumo: "Consultando o ZENON Finance…", fin_produtos: "Lendo seus produtos…", fin_vendas: "Lendo suas vendas…", fin_notas: "Lendo suas anotações…", fin_calc: "Fazendo a conta…", fin_sync: "Sincronizando com o Base44…", fin_add_venda: "Registrando a venda…", fin_add_nota: "Salvando a anotação…", fin_add_produto: "Cadastrando o produto…", fin_edit_produto: "Atualizando o produto…" }); } catch (e) {}
+
+  /* v17: acesso total ao ZENON Finance (apagar, editar, estoque, taxas, desfazer) */
+  function notTomb(x) { return !(D.tomb && D.tomb[x.id]); }
+  function tomb(x) { if (x && x.src === "b44") { D.tomb = D.tomb || {}; D.tomb[x.id] = 1; } }
+  function own(x) { tomb(x); x.src = ""; }
+  function snap(why) { try { var u = LS.json("fin_undo", []); u.unshift({ ts: Date.now(), why: why, d: JSON.stringify({ products: D.products, sales: D.sales, notes: D.notes, calc: D.calc, ch: D.ch, tomb: D.tomb || {} }) }); LS.set("fin_undo", JSON.stringify(u.slice(0, 3))); } catch (e) {} }
+  function yes(v) { return v === true || v === "true" || v === 1 || v === "1" || v === "sim"; }
+  function pickSales(a) {
+    if (Array.isArray(a.ids) && a.ids.length) { var m = {}; a.ids.forEach(function (i) { m[String(i)] = 1; }); return D.sales.filter(function (x) { return m[x.id]; }); }
+    if (a.id) return D.sales.filter(function (x) { return x.id === String(a.id); });
+    var mes = a.mes && a.mes !== "tudo" ? String(a.mes).slice(0, 7) : "", dia = a.data ? ymd(parseDay(a.data)) : "", q = fold(a.produto || a.q || "");
+    if (!(yes(a.todas) || mes || dia || q)) return null;
+    return D.sales.filter(function (x) { return (!mes || ymKey(x.ts) === mes) && (!dia || ymd(x.ts) === dia) && (!q || fold(x.name).indexOf(q) > -1); });
+  }
+  GOOGLE_ACTIONS.fin_del_venda = async function (a) {
+    var l = pickSales(a); if (l === null) return "ERRO: diga o que apagar: id, ids, produto, mes, data ou todas:true.";
+    if (!l.length) return "Nenhuma venda encontrada com esse filtro. Nada foi apagado.";
+    if (!okWrite("O Jarvis quer APAGAR " + l.length + " venda(s).\n\nConfirmar?")) return NO;
+    snap("apagar " + l.length + " venda(s)");
+    var rev = 0, qt = 0, set = {}, dev = yes(a.devolver_estoque);
+    l.forEach(function (x) { rev += x.price * x.qty; qt += x.qty; set[x.id] = 1; tomb(x); if (dev) { var p = D.products.find(function (pp) { return fold(pp.name) === fold(x.name); }); if (p) p.stock += x.qty; } });
+    D.sales = D.sales.filter(function (x) { return !set[x.id]; }); touch();
+    return "Apaguei " + l.length + " venda(s) (" + qt + " peças, " + brl(rev) + ")" + (dev ? ", estoque devolvido" : "") + ". Restam " + D.sales.length + " venda(s). Se foi engano, é só dizer desfazer.";
+  };
+  GOOGLE_ACTIONS.fin_edit_venda = async function (a) {
+    var l;
+    if (a.id) l = D.sales.filter(function (x) { return x.id === String(a.id); });
+    else { var q = fold(a.produto_atual || ""), dia = a.data_atual ? ymd(parseDay(a.data_atual)) : ""; l = D.sales.filter(function (x) { return (!q || fold(x.name).indexOf(q) > -1) && (!dia || ymd(x.ts) === dia); }).sort(function (x, y) { return y.ts - x.ts; }); if (!q && !dia) l = l.slice(0, 1); }
+    if (!l.length) return "ERRO: venda não encontrada.";
+    if (l.length > 1 && !a.id) return "ERRO: achei " + l.length + " vendas parecidas; repita a ação com o id certo: " + JSON.stringify(l.slice(0, 8).map(function (x) { return { id: x.id, data: ymd(x.ts), produto: x.name, qtd: x.qty, preco: x.price }; }));
+    var x = l[0]; snap("editar venda"); own(x);
+    if (a.produto) x.name = String(a.produto); if (a.qtd !== undefined) x.qty = Math.max(1, Math.round(num(a.qtd)) || 1); if (a.preco !== undefined) x.price = num(a.preco); if (a.canal !== undefined) x.channel = String(a.canal); if (a.data) x.ts = parseDay(a.data); touch();
+    return "Venda atualizada: " + x.name + " × " + x.qty + " a " + brl(x.price) + " em " + ymd(x.ts) + (x.channel ? " (" + x.channel + ")" : "") + ".";
+  };
+  GOOGLE_ACTIONS.fin_del_produto = async function (a) {
+    var l;
+    if (yes(a.todos)) l = D.products.slice(); else { var f = findProd(a.produto); if (!f.p) return "ERRO: " + f.err; l = [f.p]; }
+    if (!l.length) return "Não há produtos. Nada foi apagado.";
+    if (!okWrite("O Jarvis quer APAGAR " + l.length + " produto(s).\n\nConfirmar?")) return NO;
+    snap("apagar " + l.length + " produto(s)");
+    var set = {}; l.forEach(function (p) { set[p.id] = 1; tomb(p); }); D.products = D.products.filter(function (p) { return !set[p.id]; }); touch();
+    return "Apaguei " + l.length + " produto(s)" + (l.length === 1 ? ": " + l[0].name : "") + ". As vendas antigas continuam registradas. Restam " + D.products.length + " produto(s). Se foi engano, diga desfazer.";
+  };
+  GOOGLE_ACTIONS.fin_ajustar_estoque = async function (a) {
+    var f = findProd(a.produto); if (!f.p) return "ERRO: " + f.err;
+    if (a.delta === undefined && a.estoque === undefined) return "ERRO: informe delta (ex.: -3 ou 10) ou estoque (valor final).";
+    snap("estoque"); own(f.p); var antes = f.p.stock;
+    f.p.stock = Math.max(0, a.estoque !== undefined ? Math.round(num(a.estoque)) : antes + Math.round(num(a.delta))); touch();
+    return "Estoque de " + f.p.name + ": " + antes + " → " + f.p.stock + ".";
+  };
+  GOOGLE_ACTIONS.fin_del_nota = async function (a) {
+    var l, q = fold(a.q || a.texto || "");
+    if (a.id) l = D.notes.filter(function (n) { return n.id === String(a.id); }); else if (yes(a.todas)) l = D.notes.slice(); else if (q) l = D.notes.filter(function (n) { return fold(n.text).indexOf(q) > -1; }); else return "ERRO: diga o que apagar: id, q (palavra) ou todas:true.";
+    if (!l.length) return "Nenhuma anotação encontrada. Nada foi apagado.";
+    if (!okWrite("O Jarvis quer APAGAR " + l.length + " anotação(ões).\n\nConfirmar?")) return NO;
+    snap("apagar anotações"); var set = {}; l.forEach(function (n) { set[n.id] = 1; tomb(n); }); D.notes = D.notes.filter(function (n) { return !set[n.id]; }); touch();
+    return "Apaguei " + l.length + " anotação(ões). Restam " + D.notes.length + ". Se foi engano, diga desfazer.";
+  };
+  GOOGLE_ACTIONS.fin_edit_nota = async function (a) {
+    var n = a.id ? D.notes.find(function (x) { return x.id === String(a.id); }) : D.notes.slice().sort(function (x, y) { return y.ts - x.ts; })[0];
+    if (!n) return "ERRO: anotação não encontrada."; if (a.texto === undefined && !a.data) return "ERRO: diga o novo texto ou a nova data.";
+    snap("editar anotação"); own(n); if (a.texto !== undefined) n.text = String(a.texto); if (a.data) n.ts = parseDay(a.data); touch(); return "Anotação atualizada.";
+  };
+  GOOGLE_ACTIONS.fin_config = async function (a) {
+    var map = { custo: "cost", extra: "extra", taxa: "fee", imposto: "tax", anuncio: "ads", margem: "margin", preco: "price", fixos: "fixed", qtd: "qty" }, ch = { shopee: "shopee", insta: "insta", site: "site" }, out = [];
+    snap("config"); Object.keys(map).forEach(function (k) { if (a[k] !== undefined) { D.calc[map[k]] = num(a[k]); out.push(k + " = " + num(a[k])); } });
+    Object.keys(ch).forEach(function (k) { if (a[k] !== undefined) { D.ch[ch[k]] = num(a[k]); out.push("taxa " + k + " = " + num(a[k]) + "%"); } });
+    if (!out.length) return "ERRO: informe o que mudar (custo, extra, taxa, imposto, anuncio, margem, preco, fixos, qtd, shopee, insta, site)."; touch(); return "Calculadora atualizada: " + out.join(", ") + ".";
+  };
+  GOOGLE_ACTIONS.fin_desfazer = async function () {
+    var u = LS.json("fin_undo", []); if (!u.length) return "Não há nada para desfazer.";
+    var x = u.shift(), d = JSON.parse(x.d); D.products = d.products || []; D.sales = d.sales || []; D.notes = d.notes || []; D.calc = d.calc || D.calc; D.ch = d.ch || D.ch; D.tomb = d.tomb || {};
+    LS.set("fin_undo", JSON.stringify(u)); touch();
+    return "Desfeito (" + x.why + "). Agora: " + D.products.length + " produto(s), " + D.sales.length + " venda(s), " + D.notes.length + " anotação(ões).";
+  };
+  try { Object.assign(ACT_ALIAS, { apagar_venda: "fin_del_venda", fin_apagar_venda: "fin_del_venda", fin_remover_venda: "fin_del_venda", fin_excluir_venda: "fin_del_venda", fin_del_vendas: "fin_del_venda", fin_apagar_vendas: "fin_del_venda", fin_editar_venda: "fin_edit_venda", fin_apagar_produto: "fin_del_produto", fin_remover_produto: "fin_del_produto", fin_excluir_produto: "fin_del_produto", fin_apagar_nota: "fin_del_nota", fin_remover_nota: "fin_del_nota", fin_editar_nota: "fin_edit_nota", fin_estoque: "fin_ajustar_estoque", fin_undo: "fin_desfazer" }); } catch (e) {}
+  try { Object.assign(ACT_LABELS, { fin_resumo: "Consultando o ZENON Finance…", fin_produtos: "Lendo seus produtos…", fin_vendas: "Lendo suas vendas…", fin_notas: "Lendo suas anotações…", fin_calc: "Fazendo a conta…", fin_sync: "Sincronizando com o Base44…", fin_add_venda: "Registrando a venda…", fin_add_nota: "Salvando a anotação…", fin_add_produto: "Cadastrando o produto…", fin_edit_produto: "Atualizando o produto…", fin_del_venda: "Apagando as vendas…", fin_edit_venda: "Corrigindo a venda…", fin_del_produto: "Apagando o produto…", fin_ajustar_estoque: "Ajustando o estoque…", fin_del_nota: "Apagando a anotação…", fin_edit_nota: "Editando a anotação…", fin_config: "Atualizando a calculadora…", fin_desfazer: "Desfazendo…" }); } catch (e) {}
   var FIN_ACTIONS_TEXT = '\nAÇÕES DO PAINEL ZENON FINANCE (uma linha [[G:{json}]] por ação; só afirme algo depois de receber o resultado; para contas use fin_calc, nunca faça de cabeça; os dados ao lado são só um resumo, consulte as ações para o detalhe): ' +
-    '{"a":"fin_resumo"} totais, margem, estoque, meses e alertas; {"a":"fin_produtos","q":"","limit":40}; {"a":"fin_vendas","mes":"2026-11","q":"","limit":40} (mes opcional; "tudo" = todas); {"a":"fin_notas","q":"palavra","de":"2026-01-01","ate":"2026-12-31","limit":40} lista as anotações com data (use "de" para pegar tudo desde o começo do ano); {"a":"fin_calc","custo":0,"extra":0,"taxa":20,"imposto":0,"anuncio":0,"margem":40,"preco":0,"fixos":0,"qtd":0} (com "margem" acha o preço ideal; com "preco" analisa o lucro); {"a":"fin_sync"} puxa produtos, vendas e anotações do Base44. ESCRITA (o app executa na hora, sem pedir confirmação: não peça permissão, faça e depois conte o que fez, com produto, quantidade, valor e estoque novo): {"a":"fin_add_venda","produto":"","qtd":1,"preco":0,"canal":"Shopee","data":"2026-11-27","baixar":true}; {"a":"fin_add_nota","texto":"","data":""}; {"a":"fin_add_produto","nome":"","custo":0,"preco":0,"estoque":0}; {"a":"fin_edit_produto","produto":"","nome":"","custo":0,"preco":0,"estoque":0} (só os campos que mudam).';
+    '{"a":"fin_resumo"} totais, margem, estoque, meses e alertas; {"a":"fin_produtos","q":"","limit":40}; {"a":"fin_vendas","mes":"2026-11","q":"","limit":40} (mes opcional; "tudo" = todas); {"a":"fin_notas","q":"palavra","de":"2026-01-01","ate":"2026-12-31","limit":40} lista as anotações com data (use "de" para pegar tudo desde o começo do ano); {"a":"fin_calc","custo":0,"extra":0,"taxa":20,"imposto":0,"anuncio":0,"margem":40,"preco":0,"fixos":0,"qtd":0} (com "margem" acha o preço ideal; com "preco" analisa o lucro); {"a":"fin_sync"} puxa produtos, vendas e anotações do Base44. ESCRITA (o app executa na hora, sem pedir confirmação: não peça permissão, faça e depois conte o que fez, com produto, quantidade, valor e estoque novo): {"a":"fin_add_venda","produto":"","qtd":1,"preco":0,"canal":"Shopee","data":"2026-11-27","baixar":true}; {"a":"fin_add_nota","texto":"","data":""}; {"a":"fin_add_produto","nome":"","custo":0,"preco":0,"estoque":0}; {"a":"fin_edit_produto","produto":"","nome":"","custo":0,"preco":0,"estoque":0} (só os campos que mudam). APAGAR E EDITAR (também executa na hora; o app guarda uma cópia e {"a":"fin_desfazer"} volta ao estado anterior; use o id que vem em fin_vendas e fin_notas): {"a":"fin_del_venda","todas":true} apaga TODAS as vendas, ou filtre com "mes":"2026-11", "data":"2026-11-27", "produto":"", "id":"" ou "ids":[] e use "devolver_estoque":true para devolver as peças ao estoque; {"a":"fin_edit_venda","id":"","produto":"","qtd":1,"preco":0,"canal":"","data":""} (sem id corrige a última venda; ou use "produto_atual" e "data_atual"); {"a":"fin_del_produto","produto":""} ou {"a":"fin_del_produto","todos":true}; {"a":"fin_ajustar_estoque","produto":"","delta":-2} ou "estoque":10 para o valor final; {"a":"fin_del_nota","id":""} ou "q":"palavra" ou "todas":true; {"a":"fin_edit_nota","id":"","texto":"","data":""}; {"a":"fin_config","taxa":20,"imposto":0,"margem":40,"custo":0,"extra":0,"anuncio":0,"fixos":0,"qtd":50,"preco":0,"shopee":20,"insta":0,"site":4} muda a calculadora e as taxas dos canais; {"a":"fin_desfazer"}. Você tem acesso TOTAL ao ZENON Finance: nunca diga que não existe função para algo que está nesta lista, execute. Depois de apagar, avise em uma frase quanto apagou e que dá para desfazer.';
   function finBlock() {
     if (!D.products.length && !D.sales.length && !D.notes.length) return "";
     var s = stats(), t = "FINANÇAS DA ZENON (resumo do painel ZENON Finance): produtos " + D.products.length + "; vendas " + D.sales.length + " (" + s.qty + " peças); faturamento " + brl(s.rev) + "; lucro total " + brl(s.profit) + "; margem média " + pct(s.margin) + "; estoque a custo " + brl(s.stockCost) + " (" + s.stockUnits + " peças).";
