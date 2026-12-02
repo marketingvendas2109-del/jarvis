@@ -999,6 +999,11 @@ mark.v13d{background:color-mix(in srgb,#10b981 28%,transparent);border-radius:4p
 #v13d{position:fixed;inset:0;z-index:9990;display:none;flex-direction:column;background:rgba(4,6,16,.97);color:#f4f6ff;padding:env(safe-area-inset-top,0) 14px env(safe-area-inset-bottom,0)}
 #v13d.on{display:flex}#v13d .bar{display:flex;gap:8px;padding:12px 0;align-items:center}#v13d .bar b{flex:1}#v13d .bar button{border:0;border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.12);color:inherit;font:700 13px var(--sans)}
 #v13d .bd{flex:1;overflow:auto;white-space:pre-wrap;line-height:1.6;font-size:15px;padding-bottom:20px}#v13d ins{background:rgba(16,185,129,.3);text-decoration:none;border-radius:3px}#v13d del{background:rgba(239,68,68,.3);border-radius:3px}
+<style id="v17perf">
+html.busy .gemini-glow,html.busy #gemini-fx .gb,html.busy #gemini-fx .gemini-fog,html.busy #composer .pill,html.busy #composer .pill:before,html.busy #heroOrb{animation-play-state:paused!important}
+html.busy :is(.hdr,.tabs,.chip,.ic,.row,.qc,.btn){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.busy .gsteps .gs *{will-change:auto}
+#msgs .m.live .lv>*{will-change:opacity,transform}
 </style>
 </head>
 <body>
@@ -1466,7 +1471,7 @@ const DEFAULTS = {
   b44_token: "", b44_watch: "0", b44_every: "2", b44_speak: "1", b44_ask: "1", b44_confirm: "0", b44_tr: "direct",
   notify_on: "1", notify_sound: "1", notify_vib: "1", notify_title: "1", notify_sys: "0", notify_always: "0", stt_sens: "7",
  
-  verify_on: "1", verify_fix: "0", quality_mode: "fast", pers_swear: "1", srv_on: "0", srv_url: "", srv_token: "", srv_ai: "0", srv_img: "0", srv_store: "0", img_size: "auto", img_quality: "auto", img_bg: "auto", img_confirm: "batch", openai_key: "", openai_model: "", img_daily: "40", img_provider: "free", write_speed: "2",
+  verify_on: "0", verify_fix: "0", quality_mode: "fast", pers_swear: "1", srv_on: "0", srv_url: "", srv_token: "", srv_ai: "0", srv_img: "0", srv_store: "0", img_size: "auto", img_quality: "auto", img_bg: "auto", img_confirm: "0", openai_key: "", openai_model: "", img_daily: "40", img_provider: "free", write_speed: "2",
   voice_fb: "0", gem_voice: "Charon", gem_voice_custom: "", gem_style: "ágil e direto, falando rápido e com pausas bem curtas", v_rate: "1",
   g_url: "", g_pass: "", g_sheet: "", g_ok: "0", s_cat: "look", jarvis_bar: "1"
 };
@@ -2161,6 +2166,7 @@ function buildSystem(o) {
   parts.push(RULES(), ideasPrompt(ctx), (window.V15 ? V15.block(ctx) : ""), "Não crie enquetes, questionários, formulários ou alternativas para marcar, inclusive para prompts. Entregue diretamente o resultado. Pergunte em texto livre só quando indispensável. Preserve confirmações de segurança.");
   parts.splice(1, 0, V2.POLICY);
   parts.push(ctx.priv ? "" : V2UI.briefBlock(ctx), ctx.priv ? "" : Mem.block(ctx.text, ctx.chatId), ctx.hasImage ? V2.IMAGE_POLICY : "", V3.sysExtra(ctx), V2.tail(ctx));
+  parts.push("MODO EXECUTOR (prioridade máxima): se o usuário pediu para FAZER algo (registrar, anotar, cadastrar, ajustar, criar, agendar, calcular, escrever na planilha), execute na hora com as ações [[G:...]], sem pedir permissão, sem perguntar \"posso?\" ou \"confirma?\" e sem explicar como fazer; depois conte em uma frase o que fez. Pergunte só se faltar dado essencial. Exceções: apagar dados e enviar e-mail. Se for pergunta, responda a pergunta em primeiro lugar, sem desviar para estratégia, ideias ou marketing. NÚMEROS: copie exatamente os valores recebidos das ações ou do resumo; nunca arredonde, estime nem recalcule. \"Total de vendas\" = faturamento total em R$ e, na mesma frase, o número de vendas e de peças. Se já deu um número nesta conversa, o próximo tem que ser o mesmo, a menos que os dados tenham mudado.");
   return parts.filter(Boolean).join("\n\n");
 }
 
@@ -2200,26 +2206,29 @@ async function converse(turns, o) {
   const recent = (turns || []).slice(-3).map(x => String(x.content || (x.parts || []).map(p => p.text || "").join(" "))).join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const integ = !Call.on && (gOn() || b44On() || Srv.storeOn() || (typeof finOn === "function" && finOn())) && ACT_INTENT.test(recent);      /* pedido que mexe na planilha, na loja, na calculadora, na agenda ou no e-mail */
   if (integ) { fast = false; think = true; }                                                      /* aqui precisão vale mais que velocidade: modelo completo e pouco "chute" */
-  const deep = !Call.on && !!(o.ctx && o.ctx.brand) && String((o.ctx && o.ctx.text) || "").trim().length >= 12 && cfg("zenon_deep") !== "0";
+  const deep = !Call.on && !!(o.ctx && o.ctx.brand) && String((o.ctx && o.ctx.text) || "").trim().length >= 12 && cfg("zenon_deep") === "1";
   if (deep) { fast = false; think = false; Think.step("Pensando a fundo na ZENON…"); Think.later("Analisando e calculando…", 4000); Think.later("Buscando ideias fora da caixa…", 9000); }
-  const crit = deep && !integ && !o.audio && cfg("zenon_review") !== "0";
+  const crit = deep && !integ && !o.audio && cfg("zenon_review") === "1";
   const ideas = !Call.on && !integ && !o.audio && IDEA_INTENT.test(norm(String((o.ctx && o.ctx.text) || "")));
   if (ideas) { fast = false; if (!deep) { think = true; Think.step("Pensando diferente de todo mundo…"); Think.later("Descartando o óbvio…", 3500); Think.later("Testando cada ideia na prática…", 8000); Think.later("Montando a estratégia…", 15000); } }
   const len = cfg("voice_len"), maxTokens = Call.on ? ({ short: 150, long: 650 }[len] || 260) : (cfg("u_len") === "long" || ideas ? 8192 : 4096);
   const temp = Call.on ? Math.min(1.3, cfgNum("ai_temp") + .2) : (integ ? Math.min(cfgNum("ai_temp"), .3) : (ideas ? Math.max(cfgNum("ai_temp") || 0, 1) : undefined));
   if (integ) {
     Think.step("Preparando a conexão…");
-    try { if (b44On() && !Srv.storeOn() && !Object.keys(LS.json("b44_schema", {})).length) await Promise.race([b44Detect(), new Promise((_, rj) => setTimeout(() => rj(new Error("tempo")), 15000))]); } catch (e) {}
-    try { if (SHEET_INTENT.test(recent)) await Promise.race([ensureSheetTabs(), new Promise(res => setTimeout(res, 12000))]); } catch (e) {}
+    try { if (b44On() && !Srv.storeOn() && !Object.keys(LS.json("b44_schema", {})).length) await Promise.race([b44Detect(), new Promise((_, rj) => setTimeout(() => rj(new Error("tempo")), 4000))]); } catch (e) {}
+    try { if (gOn() && /planilha|\baba\b|\babas\b|sheet/.test(recent)) await Promise.race([ensureSheetTabs(), new Promise(res => setTimeout(res, 5000))]); } catch (e) {}
   }
-  const wrapDelta = !integ ? o.onDelta : (o.onDelta ? (r => { if (!/\[\[G:|^\s*(```(?:json)?\s*)?\{\s*"a"\s*:/.test(String(r))) o.onDelta(r); }) : undefined);   /* não mostra respostas "adivinhadas" escritas junto da ação */
+  const writeAsk = /regist|anot|cadastr|baix|ajust|altere|mude|adicion|coloc|lanc|crie|cria |agend|marc(a|ar) |escrev|apag|exclu/.test(recent.slice(-300));
+  let actPass = 0;
+  const wrapDelta = !integ ? o.onDelta : (o.onDelta ? (r => { if (actPass || /\[\[G:|"a"\s*:/.test(String(r))) return; if (writeAsk && rounds0 === 0 && String(r).length < 400) return; o.onDelta(r); }) : undefined);   /* não mostra respostas "adivinhadas" escritas junto da ação */
   const ouvi = /\[\[OUVI:[\s\S]*?\]\]/;
+  let rounds0 = 0;
   let raw = await callAI(turns, buildSystem(o), { fast, think, deep, firstMs: deep ? 45000 : undefined, maxTokens, temp, search: web, onDelta: crit ? undefined : wrapDelta, signal: o.signal, code: o.code, urls: o.urls }), rounds = 0, lastResult = "";
   const heard0 = o.audio ? ouvi.exec(raw) : null, maxRounds = integ ? 6 : 4;
   while ((gOn() || b44On() || Srv.storeOn() || (typeof finOn === "function" && finOn())) && rounds < maxRounds && !(o.signal && o.signal.aborted)) {
     const acts = scanActions(raw).acts;
     if (!acts.length) break;
-    rounds++;
+    rounds++; rounds0 = rounds;
     lastResult = await runActions(acts);
     Think.step("Montando a resposta…");
     const bad = /(^|\n)\[[^\]]+\] (ERRO|RESULTADO INCERTO|O usuário NÃO autorizou)/.test(lastResult);
@@ -2564,7 +2573,7 @@ function animateReply(row,text){
  const hid=[...b.querySelectorAll('.act,.srcs')];hid.forEach(x=>x.style.visibility='hidden');
  const caret=document.createElement('span');caret.className='tcaret';
  const skip=document.createElement('button');skip.type='button';skip.textContent='Mostrar resposta inteira';b.appendChild(skip);
- const per=Math.max(4,Math.ceil(total/110));let si=0,cur=null,timer,done=false;
+ const per=Math.max(10,Math.ceil(total/45));let si=0,cur=null,timer,done=false;
  const visible=()=>{if(document.hidden)finish();};
  const finish=()=>{if(done)return;done=true;cancelAnimationFrame(timer);document.removeEventListener('visibilitychange',visible);
   steps.forEach(s=>{if(s.n)s.n.data=s.full;});b.querySelectorAll('.tw-pend').forEach(x=>x.classList.remove('tw-pend'));
@@ -2626,6 +2635,7 @@ const Think = {
   }
 };
 function setThinking(on) {
+  try { document.documentElement.classList.toggle("busy", !!on); } catch (e) {}
   const old = $("thinkRow"); if (old) old.remove();
   Think.stop(); if (!on) return;
   const d = document.createElement("div");
@@ -5594,6 +5604,7 @@ const V2UI = {
 
   /* ---------- relatório de verificação abaixo da resposta ---------- */
   verifyChip(d, v, extra) {
+    return;  /* v17: sem etiquetas embaixo das respostas */
     if (v && !v.issues.length && !v.revised) v = null;
     const bub = d.querySelector(".bub"); if (!bub || (!v && !extra)) return;
     const box = h("div", { class: "v2chk" });
@@ -6430,7 +6441,7 @@ const Diag = {
 };
 
 /* ---------- resposta ao vivo (com ritmo próprio: dá para ver a escrita) ---------- */
-const WRITE_RATES = { 1: 3, 2: 5, 3: 9 }, WRITE_LAG = { 1: 1.2, 2: .8, 3: .5 }, WRITE_DRAIN = { 1: 1800, 2: 1200, 3: 800 };      /* agora em BLOCOS por segundo */      /* palavras por segundo e atraso máximo (s): lenta, normal, rápida */
+const WRITE_RATES = { 1: 6, 2: 12, 3: 30 }, WRITE_LAG = { 1: .6, 2: .3, 3: .12 }, WRITE_DRAIN = { 1: 900, 2: 500, 3: 250 };      /* agora em BLOCOS por segundo */      /* palavras por segundo e atraso máximo (s): lenta, normal, rápida */
 function fixPartial(t) { let x = String(t); if ((x.match(/```/g) || []).length % 2) x += "\n```"; const y = x.replace(/```[\s\S]*?```/g, ""); const ob = (y.match(/\*\*/g) || []).length % 2, om = (y.match(/==/g) || []).length % 2; if (ob && om) x += y.lastIndexOf("**") > y.lastIndexOf("==") ? "**==" : "==**"; else if (ob) x += "**"; else if (om) x += "=="; return x; }
 /* divide o texto em blocos (parágrafo, título, item de lista, tabela, citação/destaque, código) e devolve onde cada bloco COMPLETO termina */
 function blockEnds(t, fin) {
@@ -6484,7 +6495,7 @@ const LiveMsg = {
       const n = Math.floor(carry); carry -= n;
       if (n > 0 && backlog > 0) { shown = Math.min(toks.length, shown + n); render(toks.slice(0, shown).join("")); }
       if (finishing && shown >= toks.length) { if (resolveDrain) { resolveDrain(); resolveDrain = null; } return; }
-      tm = setTimeout(tick, toks.length > 1400 ? 140 : 40);                                                 /* texto muito longo: desenha menos vezes */
+      tm = setTimeout(tick, toks.length > 600 ? 120 : 70);                                                 /* texto muito longo: desenha menos vezes */
     };
     return {
       update(raw) { pend = raw; Diag.mark("first"); Canvas.live(raw); if (!tm && !dead) tm = setTimeout(tick, 0); },
@@ -7990,7 +8001,7 @@ V13.init();
       var r = _b.apply(this, arguments);
       try {
         var o = arguments[0] || {}, c = o.ctx;
-        if (c && c.brand && !c.priv && !(typeof Call !== "undefined" && Call.on) && LS.get("zenon_deep", "1") !== "0") r += "\n\n" + PROTOCOLO;
+        if (c && c.brand && !c.priv && !(typeof Call !== "undefined" && Call.on) && LS.get("zenon_deep", "0") === "1" && IDEA_INTENT.test(norm(String(c.text || ""))) && !/regist|anot|cadastr|baix|ajust|altere|mude|quanto|total|lucro|faturamento|estoque|\bvend(i|as|eu)\b/.test(norm(String(c.text || "")))) r += "\n\n" + PROTOCOLO;
       } catch (e) {}
       return r;
     };
@@ -10161,6 +10172,7 @@ const TPLS = {"nf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABP4AAAZACAYAA
   function block() { const out = [lessonsOnly()], dis = LS.get("v15_dis", "soft"); if (dis !== "off") out.push(disBlock(dis)); return out.filter(Boolean).join("\n\n"); }
 
   function snack(msg, undoId) {
+    return;  /* v17: sem aviso de lição */
     let s = $$("v15sn"); if (s) s.remove();
     s = D.createElement("div"); s.id = "v15sn"; s.innerHTML = "<span>" + esc2(msg) + '</span><span class="v15sb">' + (undoId ? '<button data-a="undo">Desfazer</button>' : "") + '<button data-a="ver">Ver</button></span>';
     s.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (a === "undo") { save(lessons().filter(x => x.id !== undoId)); refresh(); s.remove(); } else if (a === "ver") { s.remove(); openBook(); } };
@@ -10242,6 +10254,88 @@ const TPLS = {"nf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABP4AAAZACAYAA
   window.V15 = { block, lessonsOnly, addLesson, hook, openBook, maybeLearn, lessons };
 })();
 
+</script>
+<style id="v17idea">
+#zIdea{margin:16px auto 0;max-width:min(92vw,460px);text-align:left;padding:14px 16px;border-radius:20px;background:var(--glass);border:1px solid var(--line);color:var(--txt);animation:v3rise .35s ease-out;position:relative}
+#zIdea .zk{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--acc);font-weight:700;margin-bottom:6px}
+#zIdea .zt{font-size:15.5px;font-weight:700;line-height:1.3;margin-bottom:4px}
+#zIdea .zb{font-size:13.5px;line-height:1.5;color:var(--txt)}
+#zIdea .zs{font-size:13px;line-height:1.45;color:var(--dim);margin-top:6px}
+#zIdea .zr{display:flex;gap:8px;margin-top:10px}
+#zIdea .zr button{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--glass2);color:var(--txt);font-size:12.5px}
+#zIdea .zr button:first-child{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+#zIdea .zl{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--glass2),var(--line),var(--glass2));background-size:200% 100%;animation:gslide 1.4s linear infinite;margin:8px 0}
+</style>
+<script id="v17ideaJs">
+(function () {
+  "use strict";
+  var ANG = ["inverta o que todo mundo do nicho faz", "copie uma ideia de OUTRA indústria (games, música, restaurante, esporte)", "escassez real e numerada", "uma comunidade ou tribo específica onde o público já está", "a história (lore) por trás de uma estampa", "ação offline ou presencial barata", "parceria improvável", "pós-venda que vira marketing", "embalagem ou unboxing que as pessoas filmam", "um combo ou kit que ninguém oferece", "tirar um risco da cabeça do comprador", "transformar o cliente em personagem da marca"];
+  var FALL = [["🧩 Edição numerada de 50", "Lance uma estampa em 50 peças numeradas à mão e conte quantas restam. Escassez real vende sozinha.", "Primeiro passo hoje: escolha a estampa mais vendida e numere o próximo lote."], ["📦 O unboxing que vira post", "Coloque um cartão com uma missão secreta dentro de cada pacote. Quem cumprir e marcar a ZENON ganha desconto.", "Primeiro passo hoje: escreva a missão e imprima 20 cartões."], ["🎯 Vista uma tribo, não o público", "Escolha UM nicho pequeno (um jogo, um estilo de música) e faça uma peça só para ele, com piada interna.", "Primeiro passo hoje: ache 3 grupos desse nicho e leia o que eles zoam."]];
+  var box = null, busy = false, last = Date.now();
+  var $i = function (id) { return document.getElementById(id); };
+  var E = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var store = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  var put = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  function context() {
+    var t = [];
+    try { var b = V2.Briefing.load(), F = V2.FIELDS || []; F.forEach(function (f) { if (b[f[0]] && b[f[0]].trim()) t.push(f[1] + ": " + b[f[0]].trim().slice(0, 500)); }); } catch (e) {}
+    try {
+      var D = window.Fin && Fin.data && Fin.data();
+      if (D) {
+        var rev = 0, q = 0; (D.sales || []).forEach(function (x) { rev += x.price * x.qty; q += x.qty; });
+        if ((D.products || []).length) t.push("Produtos: " + D.products.slice(0, 10).map(function (p) { return p.name + " (custo R$" + p.cost + ", preço R$" + p.price + ", estoque " + p.stock + ")"; }).join("; "));
+        if ((D.sales || []).length) t.push("Vendas até agora: " + D.sales.length + " (" + q + " peças, faturamento R$" + (Math.round(rev * 100) / 100) + ")");
+      }
+    } catch (e) {}
+    return t.join("\n").slice(0, 3000) || "Marca de roupas ZENON (camisetas estampadas), vendida pela Shopee, dois sócios (Wagner e Samuel), estoque pequeno, pouco dinheiro.";
+  }
+  function parse(txt) {
+    var L = String(txt || "").replace(/\*\*/g, "").split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (L.length < 2) return null;
+    return [L[0].slice(0, 80), L[1].slice(0, 260), (L[2] || "").slice(0, 200)];
+  }
+  function paint(r, loading) {
+    if (!box) return;
+    var head = '<div class="zk">💡 Ideia pra ZENON</div>';
+    if (loading) { box.innerHTML = head + '<div class="zl" style="width:70%"></div><div class="zl"></div><div class="zl" style="width:85%"></div>'; return; }
+    box.innerHTML = head + '<div class="zt">' + E(r[0]) + '</div><div class="zb">' + E(r[1]) + '</div>' + (r[2] ? '<div class="zs">' + E(r[2]) + '</div>' : "") +
+      '<div class="zr"><button type="button" data-a="go">Desenvolver</button><button type="button" data-a="new">Outra ideia</button></div>';
+    box.__idea = r;
+  }
+  async function make() {
+    if (busy) return; busy = true; last = Date.now(); paint(null, true);
+    var hist = store("zen_ideas", []), r = null;
+    try {
+      if (typeof V10 === "undefined" || !String(cfg("gemini_key") || "").trim()) throw new Error("sem chave");
+      var ang = ANG[Math.floor(Math.random() * ANG.length)];
+      var sys = "Você é o cérebro criativo da ZENON, marca de roupas dos sócios Wagner e Samuel. Você chega ANTES de ele perguntar com UMA ideia que ele não pensaria sozinho. Responda em português, EXATAMENTE em 3 linhas, sem markdown e sem aspas: linha 1 = título curto com um emoji (até 6 palavras); linha 2 = a sacada em até 2 frases, concreta e surpreendente; linha 3 = começa com \"Primeiro passo hoje:\" e traz uma ação que cabe em 1 hora. Proibido clichê: postar mais, promoção, sorteio, hashtags, influencer famoso, conteúdo de bastidor genérico. Use a realidade da marca (estoque pequeno, Shopee, dois sócios, pouco dinheiro). Nunca prometa vendas.";
+      var ask = "DADOS DA MARCA:\n" + context() + "\n\nÂNGULO DESTA VEZ: " + ang + ".\nIdeias já mostradas (NÃO repita nem parecidas): " + (hist.slice(0, 12).join(" | ") || "nenhuma") + "\nSorteio: " + Math.random().toString(36).slice(2, 7) + ". Entregue a ideia.";
+      r = parse(await V10.ai(ask, sys, { fast: true, maxTokens: 500, temp: 1.2 }));
+    } catch (e) { r = null; }
+    if (!r) r = FALL[Math.floor(Math.random() * FALL.length)];
+    hist.unshift(r[0]); put("zen_ideas", hist.slice(0, 20));
+    paint(r, false); busy = false;
+  }
+  function mount() {
+    if ($i("zIdea")) { box = $i("zIdea"); return; }
+    box = document.createElement("div"); box.id = "zIdea";
+    $i("modeChip").insertAdjacentElement("afterend", box);
+    box.addEventListener("click", function (e) {
+      var a = e.target && e.target.dataset && e.target.dataset.a; if (!a) return;
+      if (a === "new") make();
+      if (a === "go" && box.__idea) {
+        var r = box.__idea, txt = "Desenvolve essa ideia pra ZENON com passo a passo e o texto pronto: " + r[0] + ". " + r[1];
+        try { sendMessage(txt); } catch (x) { var t = $i("txt"); if (t) { t.value = txt; t.dispatchEvent(new Event("input", { bubbles: true })); } }
+      }
+    });
+  }
+  function start(n) {
+    if (typeof Chats === "undefined" || typeof cfg !== "function" || !$i("modeChip")) { if (n < 40) setTimeout(function () { start(n + 1); }, 250); return; }
+    mount(); make();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { start(0); }); else start(0);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && box && Date.now() - last > 20 * 60 * 1000 && !(typeof App !== "undefined" && App.sending)) make(); });
+})();
 </script>
 </body>
 </html>
