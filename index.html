@@ -1284,13 +1284,14 @@ html.busy .gsteps .gs *{will-change:auto}
     <button class="snew" id="sNew" type="button"><span data-ico="plus" data-sw="2.2"></span>Nova conversa</button>
     <input id="sSearch" type="search" placeholder="Buscar conversas" autocomplete="off">
     <div id="sList"></div>
+    <button class="sset" id="sMuse" type="button"><span data-ico="wr"></span>CENTRAL WR</button>
     <button class="sset" id="sSet" type="button"><span data-ico="sliders"></span>Ajustes</button>
   </aside>
   <div id="scrim"></div>
 
   <div id="composer">
     <div id="attPrev" class="hidden"></div>
-    <input type="file" id="fileIn" class="hidden" accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.html,.css,.py,.xml,.log,.yml,.yaml">
+    <input type="file" id="fileIn" class="hidden" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.html,.css,.py,.xml,.log,.yml,.yaml">
     <div class="pill">
       <button class="rb" id="attBtn" type="button" aria-label="Anexar foto ou arquivo" data-ico="clip"></button>
       <textarea id="txt" rows="1" placeholder="Pergunte qualquer coisa..." autocomplete="off" autocorrect="off" data-form-type="other"></textarea>
@@ -1446,6 +1447,7 @@ const ICONS = {
   chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>',
   brain: '<circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="7" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M8 8l3 8M16 8l-3 8M8.3 7h7.4"/>',
+  wr: '<circle cx="11" cy="13" r="8"/><path d="M6.7 10.5l2.1 5.8 2.2-4.2 2.2 4.2 2.1-5.8"/><path d="M19.5 2.5v4M17.5 4.5h4"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   clip: '<path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L15 7"/>',
   send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
@@ -1951,7 +1953,7 @@ function mergeSearch(gm) {
   if (cur.queries.length || cur.sources.length) lastSearch = cur;
 }
 const searchBlocked = m => (LS.json("search_off", {})[m] || 0) > Date.now();
-function blockSearch(m, ms) { const o = LS.json("search_off", {}); o[m] = Date.now() + ms; LS.set("search_off", JSON.stringify(o)); }
+function blockSearch(m, ms) { const o = LS.json("search_off", {}); o[m] = Date.now() + ms; LS.set("search_off", JSON.stringify(o)); try { toast("🔎 A pesquisa na web falhou no modelo " + m + " (limite ou erro do Gemini). Respondendo sem ela por " + Math.round(ms / 60000) + " min. Abra CENTRAL WR → Pesquisa para testar e reativar.", 9000); } catch (e) {} }
 
 /* Formas de pedir "pense pouco" (cada família de modelo aceita uma): o app testa em ordem e lembra a que funciona */
 const THINK_VARIANTS = [{ thinkingLevel: "minimal" }, { thinkingLevel: "low" }, { thinkingBudget: 0 }];
@@ -1972,6 +1974,7 @@ function geminiFetch(model, payload, key, ms) {
   return fetchT("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
     { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(payload) }, ms);
 }
+try { window.__hiRes = true; } catch (e) {}
 const countImages = contents => (contents || []).reduce((n, c) => n + ((c.parts || []).filter(p => p.inlineData && /^image\//.test(p.inlineData.mimeType)).length), 0);
 async function callAI(turns, system, opts) {
   opts = opts || {};
@@ -2150,7 +2153,7 @@ function buildSystem(o) {
     live
       ? "MEMÓRIA VIVA (seja MUITO seletivo): a regra padrão é NÃO salvar nada. Só escreva [[SAVE:area|titulo|texto]] (area: metas, trabalho, projetos, financas, aprendizado, saude, relacoes, meta) em dois casos: (1) o usuário pediu para lembrar, anotar ou guardar algo; (2) ele contou um fato pessoal estável e importante, útil daqui a meses (pessoa próxima, meta de vida, trabalho, rotina fixa, projeto de longo prazo, preferência forte) que AINDA não está no Second Brain. Nunca salve: perguntas, pedidos de tarefa, textos, arquivos ou código enviados, opiniões e dúvidas do momento, humor do dia, planos de um dia, conversa casual, nada que já esteja no Second Brain, nem dados sensíveis (senhas, documentos, cartões). No máximo UMA linha [[SAVE]] por resposta, no fim; a maioria das respostas não deve ter nenhuma. Título com 1 ou 2 palavras e texto curto e factual. Só quando salvar, diga em meia frase o que guardou."
       : "NÃO use [[SAVE:...]] nesta conversa.",
-    cfg("web_search") !== "0" && !o.noWeb ? "PESQUISA NA INTERNET: você pode pesquisar na web em tempo real. Use quando a pergunta depender de informação atual ou recente (notícias, clima, preços, cotações, resultados de jogos, horários, eventos, 'hoje', 'agora', 'último') ou de fatos de que você não tem certeza. Não pesquise em conversa comum, opiniões ou quando a resposta já estiver no Second Brain. Responda com base no que encontrou, sem inventar." : "",
+    cfg("web_search") !== "0" && !o.noWeb ? "PESQUISA NA INTERNET: você pode pesquisar na web em tempo real. Use quando a pergunta depender de informação atual ou recente (notícias, clima, preços, cotações, resultados de jogos, horários, eventos, 'hoje', 'agora', 'último') ou de fatos de que você não tem certeza. Não pesquise em conversa comum, opiniões ou quando a resposta já estiver no Second Brain. Responda com base no que encontrou, sem inventar." : (cfg("web_search") !== "0" ? "PESQUISA NA INTERNET: você TEM pesquisa na web (Google) neste app. Nunca diga que não tem acesso à internet nem que só tem o conhecimento interno do Gemini. Se o usuário pedir para pesquisar ou precisar de dado atual, pesquise e responda com o que achou." : ""),
     googlePrompt(),
     imgPrompt(),
     b44Prompt(),
@@ -2189,13 +2192,13 @@ function googlePrompt() {
 
 /* Conversa com o Gemini e executa ações do Google até a resposta final.
    o.audio = a última mensagem do usuário é um áudio (o modelo ouve e responde de uma vez só). */
-const NEEDS_WEB = /not[ií]cia|[úu]ltimas|recente|cota[çc]|d[óo]lar|clima|previs[aã]o|placar|quanto (custa|est[aá])|quem (ganhou|[ée] o atual)|lan[çc]amento|202[5-9]|pesquis|busca|internet|http/i;
+const NEEDS_WEB = /not[ií]cia|[úu]ltimas|recente|cota[çc]|d[óo]lar|clima|previs[aã]o|placar|quanto (custa|est[aá])|quem (ganhou|[ée] o atual)|lan[çc]amento|202[5-9]|pesquis|busca|internet|http|procur|ach[ae] |encontr|compar|pre[çc]o|onde (comprar|achar|encontrar)|vigia|na web|no google|site |link /i;
 function wantsWeb(turns) {
   const l = (turns || []).slice().reverse().find(x => x.role === "user");
   const s = l ? (l.content || (l.parts || []).map(p => p.text || "").join(" ")) : "";
   return NEEDS_WEB.test(s);
 }
-const ACT_INTENT = /planilha|\baba\b|\babas\b|sheet|loja|estoque|produto|pedido|venda|cliente|calculadora|catalogo|agenda|evento|compromisso|reuniao|e-?mail|gmail|caixa de entrada|base44|faturamento|lucro|receita|anota|margem|financ|precific|painel/;
+const ACT_INTENT = /instagram|\binsta\b|\bdms?\b|direct|seguidor|comentario|alcance|engajamento|planilha|\baba\b|\babas\b|sheet|loja|estoque|produto|pedido|venda|cliente|calculadora|catalogo|agenda|evento|compromisso|reuniao|e-?mail|gmail|caixa de entrada|base44|faturamento|lucro|receita|anota|margem|financ|precific|painel/;
 const SHEET_INTENT = /planilha|\baba\b|\babas\b|sheet|estoque|venda|faturamento|lucro|receita/;
 async function converse(turns, o) {
   o = Object.assign({ noWeb: !wantsWeb(turns) }, o || {});
@@ -2204,7 +2207,7 @@ async function converse(turns, o) {
   if (web) { Think.step("Pesquisando na internet…"); Think.later("Cruzando as fontes…", 2600); Think.later("Montando a resposta…", 5200); } else Think.later("Organizando a resposta…", 2500);
   let fast = Call.on || cfg("quality_mode") === "fast", think = cfg("quality_mode") === "deep" || !fast && cfg("quality_mode") === "balanced" && !V3.isComplex((o.ctx && o.ctx.text) || "", o);
   const recent = (turns || []).slice(-3).map(x => String(x.content || (x.parts || []).map(p => p.text || "").join(" "))).join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const integ = !Call.on && (gOn() || b44On() || Srv.storeOn() || (typeof finOn === "function" && finOn())) && ACT_INTENT.test(recent);      /* pedido que mexe na planilha, na loja, na calculadora, na agenda ou no e-mail */
+  const integ = !Call.on && (gOn() || b44On() || Srv.storeOn() || (typeof finOn === "function" && finOn()) || (typeof igOn === "function" && igOn())) && ACT_INTENT.test(recent);      /* pedido que mexe na planilha, na loja, na calculadora, na agenda ou no e-mail */
   if (integ) { fast = false; think = true; }                                                      /* aqui precisão vale mais que velocidade: modelo completo e pouco "chute" */
   const deep = !Call.on && !!(o.ctx && o.ctx.brand) && String((o.ctx && o.ctx.text) || "").trim().length >= 12 && cfg("zenon_deep") === "1";
   if (deep) { fast = false; think = false; Think.step("Pensando a fundo na ZENON…"); Think.later("Analisando e calculando…", 4000); Think.later("Buscando ideias fora da caixa…", 9000); }
@@ -2722,7 +2725,26 @@ function renderAttachment() {
   box.innerHTML = '<div class="ap">' + (a.kind === "img" ? '<img src="' + a.thumb + '" alt="">' : '<span class="fi">' + ico("file") + "</span>") +
     '<span class="n">' + esc(a.name) + (a.info ? '<small class="v2inf">' + esc(imgInfoText(a.info) + (a.info.scaled ? ' · reduzida de ' + a.info.origW + '×' + a.info.origH : '')) + '</small>' : '') + '</span><button type="button" id="apX" aria-label="Remover">' + ico("x") + "</button></div>";
   $("apX").onclick = () => { App.att = null; renderAttachment(); };
+  const ex = a.extra || [];
+  if (ex.length) {
+    const w = document.createElement("div"); w.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px";
+    w.innerHTML = ex.map((x, i) => '<span style="position:relative"><img src="' + x.thumb + '" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:10px"><button type="button" data-xi="' + i + '" style="position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;border:0;background:#ef4444;color:#fff;font-size:11px;line-height:18px;padding:0">×</button></span>').join("") + '<small style="align-self:center;color:var(--dim)">' + (ex.length + 1) + ' fotos</small>';
+    w.onclick = e => { const i = e.target.getAttribute && e.target.getAttribute("data-xi"); if (i != null) { a.extra.splice(+i, 1); renderAttachment(); } };
+    box.appendChild(w);
+  }
   updateComposerButtons();
+}
+async function addFileMulti(f) {
+  if (!f) return;
+  const isImg = (f.type || "").startsWith("image/");
+  if (isImg && App.att && App.att.kind === "img" || isImg && App.att && App.att.kind !== "img") {
+    const ex = App.att.extra = App.att.extra || [];
+    if (ex.length >= 9) { toast("Máximo de 10 fotos por mensagem.", 4000); return; }
+    try { const p = await prepImage(f); ex.push({ name: f.name || "foto", mime: p.mime, data: p.data, thumb: p.thumb, w: p.w, h: p.h }); renderAttachment(); } catch (err) { toast("Não consegui ler " + (f.name || "a foto"), 4000); }
+    return;
+  }
+  if (App.att && App.att.kind === "img" && !isImg) { toast("Remova as fotos antes de anexar outro tipo de arquivo.", 4500); return; }
+  return handleFile(f);
 }
 async function handleFile(f) {
   if (!f) return;
@@ -4892,7 +4914,7 @@ function bindEvents() {
   });
   $("sendBtn").onclick = () => (App.sending ? V3.stop() : submitComposer()); $("txt").addEventListener("input", () => V3.slashMenu());
   $("attBtn").onclick = () => $("fileIn").click();
-  $("fileIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""; handleFile(f); };
+  $("fileIn").onchange = async e => { const fs = Array.from(e.target.files || []); e.target.value = ""; for (const f of fs) await addFileMulti(f); };
 
   $("voiceBtn").onclick = () => { if (Call.on) Call.end(); else Call.start(); };
   $("cEnd").onclick = $("cMin").onclick = () => Call.end();
@@ -5906,6 +5928,12 @@ function buildTurns(att) {
     if (att && i === recent.length - 1) {
       const parts = [{ text: m.content + extra + (att.kind === "text" ? "\n\n[Arquivo: " + att.name + "]\n" + att.text : "") + (att.kind === "img" && att.info ? "\n[imagem anexada: " + att.info.w + "×" + att.info.h + " px" + (att.info.scaled ? " (reduzida do original " + att.info.origW + "×" + att.info.origH + ")" : "") + "]" : "") }];
       if (att.kind !== "text") parts.push({ inlineData: { mimeType: att.mime, data: att.data } });
+      const exs = att.extra || [];
+      if (exs.length) {
+        parts[0].text += "\n\n[" + (exs.length + 1) + " fotos anexadas, na ordem enviada: 1) " + att.name + exs.map((x, i) => "; " + (i + 2) + ") " + x.name).join("") + "]";
+        exs.forEach(x => parts.push({ inlineData: { mimeType: x.mime, data: x.data } }));
+      }
+      if (att.kind === "img") parts[0].text += "\n\n[INSTRUÇÃO DE ANÁLISE: examine CADA foto de verdade, pixel a pixel, uma de cada vez. Para cada uma descreva o que vê (objetos, pessoas, textos/etiquetas/números lidos literalmente, cores, estado, detalhes pequenos, fundo). Cite pelo número da foto. Não generalize nem pule nenhuma. Se algo estiver ilegível, borrado ou cortado, diga. Depois compare/relacione as fotos e responda ao pedido do usuário. Não invente o que não dá para ver.]";
       return { role: "user", parts };
     }
     if (keep.has(i)) {
@@ -10444,6 +10472,343 @@ const TPLS = {"nf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABP4AAAZACAYAA
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { start(0); }); else start(0);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && box && Date.now() - last > 20 * 60 * 1000 && !(typeof App !== "undefined" && App.sending)) make(); });
+})();
+</script>
+<style id="v18ig">
+#igM{position:fixed;inset:0;z-index:300;background:rgba(5,10,25,.55);display:none;align-items:flex-end;justify-content:center}
+#igM .ip{width:min(100%,540px);max-height:92vh;overflow:auto;background:var(--sbg,#111a33);color:var(--txt);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+#igM h3{margin:0 0 4px;font-size:17px}#igM small,#igM .im{color:var(--dim);font-size:12.5px;line-height:1.45}
+#igM input,#igM textarea{width:100%;box-sizing:border-box;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--glass2);color:var(--txt);font:inherit;font-size:14px}
+#igM .ir{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#igM button{padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--glass2);color:var(--txt);font-size:13px}
+#igM button.pr{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+#igM .ic{border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0;background:var(--glass)}
+#igM .ib{font-size:12.5px;color:var(--dim);margin-bottom:4px}#igM pre{white-space:pre-wrap;font-size:12.5px;margin:6px 0 0}
+</style>
+<script id="v18igJs">
+(function () {
+  "use strict";
+  var W = window, D = document, $ = function (i) { return D.getElementById(i); };
+  var E = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var g = function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  var s = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
+  var J = function (k, d) { try { return JSON.parse(g(k, "")) || d; } catch (e) { return d; } };
+  var Q = J("ig_queue", []), SEEN = J("ig_seen", {}), LOG = J("ig_log", []), cache = [];
+  function persist() { s("ig_queue", JSON.stringify(Q.slice(-60))); s("ig_seen", JSON.stringify(SEEN)); s("ig_log", JSON.stringify(LOG.slice(-80))); }
+  function tok() { return g("ig_token", "").trim(); }
+  W.igOn = function () { return !!tok(); };
+  function base() { return /^IG/.test(tok()) ? "https://graph.instagram.com/v21.0" : "https://graph.facebook.com/v21.0"; }
+  async function api(path, body, method) {
+    var u = base() + path + (path.indexOf("?") > -1 ? "&" : "?") + "access_token=" + encodeURIComponent(tok());
+    var o = { method: method || (body ? "POST" : "GET") }; if (body) { o.headers = { "Content-Type": "application/json" }; o.body = JSON.stringify(body); }
+    var r = await fetch(u, o), j = {}; try { j = await r.json(); } catch (e) {}
+    if (j.error) throw new Error(j.error.message || "erro da API do Instagram"); if (!r.ok) throw new Error("HTTP " + r.status); return j;
+  }
+  function myId() { return g("ig_id", "") || "me"; }
+  async function connect() {
+    var t = tok(); if (!t) throw new Error("Cole o token primeiro."); var id = "", user = "", f = "instagram_business_account{id,username}";
+    if (/^IG/.test(t)) { var m = await api("/me?fields=user_id,username,id"); id = m.user_id || m.id; user = m.username; }
+    else {
+      try { var a = await api("/me/accounts?fields=name," + f), p = (a.data || []).filter(function (x) { return x.instagram_business_account; })[0]; if (p) { id = p.instagram_business_account.id; user = p.instagram_business_account.username; } } catch (e) {}
+      if (!id) { var q = await api("/me?fields=" + f); if (q.instagram_business_account) { id = q.instagram_business_account.id; user = q.instagram_business_account.username; } }
+    }
+    if (!id) throw new Error("Não achei uma conta profissional do Instagram ligada a esse token."); s("ig_id", id); s("ig_user", user || ""); return user || id;
+  }
+  async function inbox(n) {
+    var j = await api("/" + myId() + "/conversations?platform=instagram&limit=" + Math.min(n || 12, 25) + "&fields=id,updated_time,participants,messages.limit(8){id,message,from,created_time}"), me = g("ig_id", "");
+    cache = (j.data || []).map(function (c) {
+      var ms = ((c.messages || {}).data || []).map(function (m) { return { id: m.id, eu: !!(m.from && String(m.from.id) === me), txt: m.message || "[mídia]", ts: Date.parse(m.created_time) || 0 }; }).sort(function (a, b) { return a.ts - b.ts; });
+      var cl = ((c.participants || {}).data || []).filter(function (p) { return String(p.id) !== me; })[0] || {}, last = ms[ms.length - 1] || {};
+      return { id: c.id, cliente: cl.username || cl.id, cid: cl.id, msgs: ms, sem_resposta: !!(last.id && !last.eu), ultima: last.ts || 0, janela_24h: (Date.now() - (last.ts || 0)) < 864e5, lastId: last.id };
+    });
+    return cache;
+  }
+  function ctx() {
+    var t = [];
+    try { var b = V2.Briefing.load(), F = V2.FIELDS || []; F.forEach(function (f) { if (b[f[0]] && String(b[f[0]]).trim()) t.push(f[1] + ": " + String(b[f[0]]).trim().slice(0, 500)); }); } catch (e) {}
+    try { var d = W.Fin && Fin.data && Fin.data(); if (d && d.products && d.products.length) t.push("Produtos (preço e estoque atuais): " + d.products.slice(0, 30).map(function (p) { return p.name + " R$" + p.price + " estoque " + p.stock; }).join("; ")); } catch (e) {}
+    if (g("ig_rules", "")) t.push("Regras do dono para atendimento: " + g("ig_rules", ""));
+    return t.join("\n").slice(0, 3500) || "Marca de roupas ZENON.";
+  }
+  async function draft(conversa, tipo) {
+    var sys = "Você atende clientes da ZENON (marca de roupas) no Instagram, em nome dos sócios. Português do Brasil, tom humano e simpático, 1 a 3 frases, no máximo 1 emoji, sem parecer robô. Use SOMENTE os dados fornecidos (preços, estoque, prazos, regras). Se não souber algo, diga que vai confirmar e marque precisa_humano=true. Nunca invente preço, prazo, desconto ou promessa. Reclamação, troca, devolução, pagamento e negociação são precisa_humano=true. Responda só JSON: {\"texto\":\"\",\"tipo\":\"duvida_simples|venda|reclamacao|outro\",\"precisa_humano\":false}";
+    var out = await V10.ai("DADOS DA MARCA:\n" + ctx() + "\n\n" + (tipo === "c" ? "COMENTÁRIO PÚBLICO NO POST (resposta curta e pública, sem dados pessoais):\n" : "CONVERSA (mais antiga primeiro):\n") + conversa + "\n\nEscreva a próxima resposta da ZENON.", sys, { fast: true, maxTokens: 400, temp: .5 });
+    var m = String(out).replace(/```json|```/g, "").match(/\{[\s\S]*\}/), o; try { o = JSON.parse(m[0]); } catch (e) { o = { texto: String(out).trim(), tipo: "outro", precisa_humano: true }; }
+    o.texto = String(o.texto || "").trim().slice(0, 900); return o;
+  }
+  async function sendDM(to, text) { text = String(text || "").trim(); if (!text) throw new Error("texto vazio"); await api("/me/messages", { recipient: { id: String(to) }, message: { text: text.slice(0, 1000) } }); }
+  async function comments(n) {
+    var j = await api("/" + myId() + "/media?limit=" + Math.min(n || 6, 12) + "&fields=id,caption,permalink,comments.limit(15){id,text,username,replies{username}}"), me = g("ig_user", "").toLowerCase(), out = [];
+    (j.data || []).forEach(function (m) { ((m.comments || {}).data || []).forEach(function (c) { var u = String(c.username || "").toLowerCase(); out.push({ id: c.id, user: c.username, texto: c.text, post: (m.caption || "").slice(0, 80), link: m.permalink, respondido: u === me || ((c.replies || {}).data || []).some(function (r) { return String(r.username || "").toLowerCase() === me; }) }); }); });
+    return out;
+  }
+  function log(k, u, t, auto) { LOG.push({ ts: Date.now(), k: k, u: u, t: t, auto: auto ? 1 : 0 }); }
+  async function triage(auto) {
+    var cs = await inbox(15), r = { rascunhos: 0, enviadas_sozinho: 0, fora_da_janela_24h: 0 };
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i]; if (!c.sem_resposta) continue; var key = c.id + ":" + c.lastId; if (SEEN[key]) continue;
+      if (!c.janela_24h) { SEEN[key] = 1; r.fora_da_janela_24h++; continue; }
+      var d; try { d = await draft(c.msgs.map(function (m) { return (m.eu ? "ZENON: " : "CLIENTE: ") + m.txt; }).join("\n")); } catch (e) { continue; }
+      if (!d.texto) continue; SEEN[key] = 1;
+      if (auto && g("ig_auto", "0") === "1" && d.tipo === "duvida_simples" && !d.precisa_humano) { try { await sendDM(c.cid, d.texto); log("dm", c.cliente, d.texto, 1); r.enviadas_sozinho++; continue; } catch (e) {} }
+      Q.push({ id: "q" + Date.now() + i, k: "dm", to: c.cid, u: c.cliente, last: (c.msgs[c.msgs.length - 1] || {}).txt || "", texto: d.texto, tipo: d.tipo, humano: !!d.precisa_humano }); r.rascunhos++;
+    }
+    persist(); render(); return r;
+  }
+  async function triageComments() {
+    var cs = await comments(8), r = { rascunhos: 0 };
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i]; if (c.respondido || SEEN["c" + c.id]) continue; var d; try { d = await draft("Post: " + c.post + "\n@" + c.user + " comentou: " + c.texto, "c"); } catch (e) { continue; }
+      if (!d.texto) continue; SEEN["c" + c.id] = 1; Q.push({ id: "q" + Date.now() + "c" + i, k: "c", to: c.id, u: c.user, last: c.texto, texto: d.texto, tipo: d.tipo, humano: !!d.precisa_humano }); r.rascunhos++;
+    }
+    persist(); render(); return r;
+  }
+  async function insights() {
+    var o = { perfil: await api("/" + myId() + "?fields=username,followers_count,follows_count,media_count") };
+    try { var i = await api("/" + myId() + "/insights?metric=reach,profile_views,accounts_engaged,total_interactions&metric_type=total_value&period=day"); o.ultimo_dia = {}; (i.data || []).forEach(function (x) { o.ultimo_dia[x.name] = x.total_value && x.total_value.value; }); } catch (e) { o.insights_erro = e.message; }
+    try { var m = await api("/" + myId() + "/media?limit=8&fields=caption,like_count,comments_count,timestamp,permalink,media_type"); o.posts_recentes = (m.data || []).map(function (x) { return { legenda: (x.caption || "").slice(0, 60), curtidas: x.like_count, comentarios: x.comments_count, tipo: x.media_type, data: (x.timestamp || "").slice(0, 10), link: x.permalink }; }); } catch (e) {}
+    return o;
+  }
+  async function resolve(to) {
+    var t = String(to || "").replace(/^@/, ""); if (/^\d{8,}$/.test(t)) return { cid: t, cliente: t };
+    var c = (cache.length ? cache : await inbox(25)).filter(function (x) { return String(x.cliente).toLowerCase() === t.toLowerCase(); })[0]; if (!c) c = (await inbox(25)).filter(function (x) { return String(x.cliente).toLowerCase() === t.toLowerCase(); })[0];
+    if (!c) throw new Error("não achei conversa com @" + t); if (!c.janela_24h) throw new Error("passaram mais de 24h desde a última mensagem de @" + t + "; o Instagram só permite responder dentro de 24h"); return c;
+  }
+  var cut = function (x) { var z = JSON.stringify(x); return z.length > 6000 ? z.slice(0, 6000) + "…" : z; };
+  function A(n, f) { GOOGLE_ACTIONS[n] = async function (a) { try { if (!tok() && n !== "ig_abrir") return "ERRO: Instagram não conectado. Peça ao usuário para abrir Ajustes > Instagram e colar o token."; var r = await f(a || {}); return typeof r === "string" ? r : cut(r); } catch (e) { return "ERRO do Instagram: " + e.message; } }; }
+  var simp = function (c) { return { cliente: c.cliente, sem_resposta: c.sem_resposta, dentro_de_24h: c.janela_24h, ultimas: c.msgs.slice(-4).map(function (m) { return (m.eu ? "ZENON: " : "CLIENTE: ") + m.txt; }) }; };
+  A("ig_abrir", async function () { open(); return "Painel do Instagram aberto."; });
+  A("ig_perfil", async function () { return (await insights()).perfil; });
+  A("ig_insights", insights);
+  A("ig_inbox", async function (a) { var cs = await inbox(+a.limit || 12); if (a.so_pendentes) cs = cs.filter(function (c) { return c.sem_resposta; }); return cs.map(simp); });
+  A("ig_conversa", async function (a) { var t = String(a.cliente || "").replace(/^@/, "").toLowerCase(), c = (await inbox(25)).filter(function (x) { return String(x.cliente).toLowerCase() === t; })[0]; return c ? { cliente: c.cliente, dentro_de_24h: c.janela_24h, mensagens: c.msgs.map(function (m) { return (m.eu ? "ZENON: " : "CLIENTE: ") + m.txt; }) } : "Não achei conversa com @" + t; });
+  A("ig_triagem", async function () { var r = await triage(false); return "Triagem feita: " + JSON.stringify(r) + ". Os rascunhos estão em Ajustes > Instagram para o usuário aprovar."; });
+  A("ig_fila", async function () { return Q.map(function (q) { return { id: q.id, tipo: q.k, para: q.u, cliente_disse: q.last, rascunho: q.texto, precisa_humano: q.humano }; }); });
+  A("ig_responder", async function (a) { var c = await resolve(a.para); await sendDM(c.cid, a.texto); log("dm", c.cliente, a.texto); persist(); return "Enviado para @" + c.cliente + "."; });
+  A("ig_comentarios", async function (a) { var l = await comments(+a.limit || 6); if (a.so_pendentes) l = l.filter(function (c) { return !c.respondido; }); return l; });
+  A("ig_triagem_comentarios", async function () { return "Rascunhos criados: " + JSON.stringify(await triageComments()) + ". Aprovação em Ajustes > Instagram."; });
+  A("ig_responder_comentario", async function (a) { await api("/" + a.id + "/replies", { message: String(a.texto || "").slice(0, 2000) }); log("c", a.id, a.texto); persist(); return "Comentário respondido."; });
+  A("ig_ocultar_comentario", async function (a) { await api("/" + a.id, { hide: a.ocultar !== false }); return a.ocultar === false ? "Comentário reexibido." : "Comentário ocultado."; });
+  A("ig_regras", async function (a) { s("ig_rules", String(a.texto || "").slice(0, 1500)); return "Regras de atendimento salvas."; });
+  A("ig_auto", async function (a) { s("ig_auto", a.ligado === false ? "0" : "1"); render(); return "Resposta automática de dúvidas simples: " + (g("ig_auto", "0") === "1" ? "LIGADA (só com o Jarvis aberto)" : "desligada") + "."; });
+  try { Object.assign(ACT_LABELS, { ig_inbox: "Lendo suas DMs…", ig_conversa: "Abrindo a conversa…", ig_triagem: "Preparando respostas…", ig_responder: "Respondendo no Instagram…", ig_comentarios: "Lendo os comentários…", ig_triagem_comentarios: "Preparando respostas…", ig_responder_comentario: "Respondendo o comentário…", ig_ocultar_comentario: "Ocultando comentário…", ig_insights: "Lendo as métricas…", ig_perfil: "Lendo o perfil…", ig_fila: "Vendo a fila…" }); } catch (e) {}
+  var TXT = 'INSTAGRAM (conectado, acesso total): ações {"a":"ig_inbox","limit":10,"so_pendentes":true}; {"a":"ig_conversa","cliente":"@usuario"}; {"a":"ig_triagem"} lê as DMs sem resposta e cria rascunhos na fila de aprovação (o usuário aprova em Ajustes > Instagram); {"a":"ig_fila"}; {"a":"ig_responder","para":"@usuario","texto":""} ENVIA na hora (use só quando o usuário ditou ou aprovou o texto); {"a":"ig_comentarios","so_pendentes":true}; {"a":"ig_triagem_comentarios"}; {"a":"ig_responder_comentario","id":"","texto":""}; {"a":"ig_ocultar_comentario","id":"","ocultar":true}; {"a":"ig_insights"} perfil, alcance, engajamento e posts recentes; {"a":"ig_perfil"}; {"a":"ig_regras","texto":""} salva regras de atendimento; {"a":"ig_auto","ligado":true} liga ou desliga a resposta automática de dúvidas simples; {"a":"ig_abrir"} abre o painel. Nunca invente preço, prazo ou promessa para cliente. O Instagram só deixa responder DM até 24h depois da última mensagem do cliente.';
+  try { var _b = buildSystem; buildSystem = function () { var r = _b.apply(this, arguments); try { if (tok()) r += "\n\n" + TXT; } catch (e) {} return r; }; } catch (e) {}
+  var M = null;
+  function render() {
+    if (!M) return; var st = $("igSt"); if (st) st.textContent = tok() ? (g("ig_user", "") ? "Conectado como @" + g("ig_user", "") : "Token salvo (toque em Conectar e testar)") : "Não conectado";
+    var q = $("igQ"); if (!q) return; $("igA").checked = g("ig_auto", "0") === "1";
+    q.innerHTML = Q.length ? Q.map(function (x) { return '<div class="ic"><div class="ib">' + (x.k === "dm" ? "💬 DM" : "💭 Comentário") + " de @" + E(x.u) + (x.humano ? " · ⚠️ confira antes" : "") + '</div><div class="ib">Cliente: ' + E(x.last).slice(0, 200) + '</div><textarea id="igt_' + x.id + '" rows="3">' + E(x.texto) + '</textarea><div class="ir"><button class="pr" data-ig="ok" data-id="' + x.id + '">Enviar</button><button data-ig="no" data-id="' + x.id + '">Descartar</button></div></div>'; }).join("") : '<div class="im">Nenhuma resposta esperando aprovação.</div>';
+  }
+  function say(t) { var o = $("igO"); if (o) o.textContent = t; }
+  async function run(f, ok) { try { say("Trabalhando…"); var r = await f(); say(ok ? ok(r) : JSON.stringify(r, null, 1)); } catch (e) { say("❌ " + e.message); } render(); }
+  function build() {
+    M = D.createElement("div"); M.id = "igM";
+    M.innerHTML = '<div class="ip"><h3>📷 Instagram da ZENON</h3><div class="im" id="igSt"></div><details class="im" open style="margin:8px 0"><summary><b>🧒 Como conectar (passo a passo fácil)</b></summary><ol style="padding-left:18px;line-height:1.55"><li><b>Deixe o Instagram profissional:</b> no Instagram vá em Configurações, depois Tipo de conta e ferramentas, e toque em Mudar para conta profissional (escolha Empresa). É grátis.</li><li><b>Crie uma Página no Facebook</b> para a loja e ligue ela ao Instagram (Configurações da Página, depois Contas vinculadas).</li><li><b>Crie o app:</b> entre em developers.facebook.com, toque em Meus apps e depois Criar app. Escolha o tipo Empresa e dê um nome qualquer.</li><li><b>Gere a chave (token):</b> abra developers.facebook.com/tools/explorer, escolha o seu app, adicione as permissões instagram_basic, instagram_manage_messages, instagram_manage_comments, instagram_manage_insights, pages_show_list e pages_messaging, e toque em Generate Access Token. Aceite tudo que aparecer.</li><li><b>Cole aqui:</b> copie o token gigante, cole no campo logo abaixo e toque em Conectar e testar. Se aparecer Conectado como @sualoja, deu certo!</li></ol><small>Esse token dura pouco (umas 2 horas). Para durar uns 60 dias, cole ele em developers.facebook.com/tools/debug/accesstoken e toque em Estender token. A Meta muda os nomes dos botões de vez em quando: se algo estiver diferente, procure o parecido.</small></details><input id="igTk" type="password" placeholder="Token de acesso do Instagram" autocomplete="off"><div class="ir"><button class="pr" data-ig="con">Conectar e testar</button><button data-ig="dm">Buscar DMs</button><button data-ig="cm">Buscar comentários</button><button data-ig="mx">Métricas</button></div><small>Precisa de conta Instagram Profissional ligada a uma Página do Facebook e um token gerado em developers.facebook.com com permissões de mensagens, comentários e insights.</small><label class="im" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="igA" type="checkbox" style="width:auto"> Responder sozinho só dúvidas simples (preço, estoque, prazo), com o Jarvis aberto</label><textarea id="igR" rows="2" placeholder="Regras de atendimento (ex.: frete grátis acima de R$150, prazo 5 a 8 dias úteis, nunca dar desconto)"></textarea><b>Aprovação</b><div id="igQ"></div><pre id="igO"></pre><div class="ir"><button data-ig="x">Fechar</button></div></div>';
+    D.body.appendChild(M); $("igTk").value = tok(); $("igR").value = g("ig_rules", "");
+    $("igR").onchange = function () { s("ig_rules", this.value); }; $("igA").onchange = function () { s("ig_auto", this.checked ? "1" : "0"); };
+    $("igTk").onchange = function () { s("ig_token", this.value.trim()); };
+    M.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-ig]"); if (e.target === M) return close(); if (!b) return; var a = b.dataset.ig, id = b.dataset.id;
+      if (a === "x") close();
+      if (a === "con") { s("ig_token", $("igTk").value.trim()); run(connect, function (u) { return "✅ Conectado: @" + u; }); }
+      if (a === "dm") run(function () { return triage(false); }, function (r) { return "Rascunhos criados: " + r.rascunhos + (r.fora_da_janela_24h ? " · " + r.fora_da_janela_24h + " fora da janela de 24h" : ""); });
+      if (a === "cm") run(triageComments, function (r) { return "Rascunhos de comentários: " + r.rascunhos; });
+      if (a === "mx") run(insights);
+      if (a === "no") { Q = Q.filter(function (x) { return x.id !== id; }); persist(); render(); }
+      if (a === "ok") { var it = Q.filter(function (x) { return x.id === id; })[0]; if (!it) return; var txt = ($("igt_" + id) || {}).value || it.texto; (it.k === "dm" ? sendDM(it.to, txt) : api("/" + it.to + "/replies", { message: txt })).then(function () { log(it.k, it.u, txt); Q = Q.filter(function (x) { return x.id !== id; }); persist(); render(); if (W.toast) toast("✅ Enviado para @" + it.u, 3000); }).catch(function (er) { say("❌ " + er.message); }); }
+    });
+  }
+  function open() { if (!M) build(); render(); M.style.display = "flex"; }
+  function close() { if (M) M.style.display = "none"; }
+  W.IG = { open: open, triage: triage };
+  function inject() {
+    if ($("igSet")) return true; var a = $("v15set") || ($("uLen") && ($("uLen").closest(".li") || $("uLen").parentElement)); if (!a) return false;
+    a.insertAdjacentHTML("afterend", '<div class="li col" id="igSet"><b>📷 Instagram (atender clientes)</b><small class="im">Conecta no seu Instagram, lê DMs e comentários, prepara respostas para você aprovar e mostra métricas.</small><button type="button" id="igOpen" style="margin-top:8px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--glass2);color:var(--txt)">Abrir painel do Instagram</button></div>');
+    $("igOpen").onclick = open; return true;
+  }
+  var n = 0, t = setInterval(function () { if (inject() || ++n > 40) clearInterval(t); }, 500);
+  setInterval(function () {
+    if (!tok() || g("ig_auto", "0") !== "1" || D.hidden) return; var before = Q.length;
+    triage(true).then(function () { if (Q.length > before && W.toast) toast("📷 " + (Q.length - before) + " resposta(s) esperando sua aprovação", 6000); }).catch(function () {});
+  }, 90000);
+})();
+</script>
+<script>
+/* ===== MUSE HUB: tudo do Muse que roda dentro do Jarvis ===== */
+(function () {
+  var W = window, D = document, $ = function (i) { return D.getElementById(i); };
+  var g = function (k, d) { try { var v = localStorage.getItem("muse_" + k); return v == null ? d : v; } catch (e) { return d; } };
+  var s = function (k, v) { try { localStorage.setItem("muse_" + k, v); } catch (e) {} };
+  var J = function (k, d) { try { return JSON.parse(g(k, "")) || d; } catch (e) { return d; } };
+  var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var M = null;
+  /* 1. Personalização: nome, avatar e tom entram em toda chamada da IA */
+  if (typeof W.callAI === "function" && !W.callAI.__muse) {
+    var orig = W.callAI;
+    W.callAI = function (turns, system, opts) {
+      var n = g("name", ""), t = g("tone", "");
+      var p = (n ? "Seu nome é " + n + ". " : "") + (t ? "Tom/personalidade: " + t + ". " : "") +
+        "Regra de segurança: nunca finalize compras, reservas, posts, e-mails ou DMs sem mostrar o resumo e receber confirmação explícita do usuário. Não faça Pix, não burle biometria/token, não faça ações em massa proibidas em redes sociais.";
+      var mst = g("master", "1") !== "0" && !/somente JSON/i.test(system || "") ? "\n\n" + MASTER : "";
+      return orig.call(this, turns, (system ? system + "\n\n" : "") + p + mst, opts);
+    };
+    W.callAI.__muse = 1;
+  }
+  var ask = function (t) { close(); if (typeof W.sendMessage === "function") W.sendMessage(t); };
+  var SC = [
+    ["🧠 Autonomia", [
+      ["Tarefa em cadeia", "Execute um fluxo em várias etapas: vou descrever o pedido; planeje os passos, execute o que for possível aqui e peça minha aprovação antes de qualquer ação externa. Pedido: "],
+      ["Preciso de aprovação?", "Liste o que você vai fazer, o que precisa da minha aprovação e o que depende de eu fazer manualmente (CAPTCHA, 2FA, login). Tarefa: "]]],
+    ["💻 Código e arquivos", [
+      ["Criar site/app", "Crie um site/app funcional em um único arquivo HTML com a prévia pronta para testar. Pedido: "],
+      ["Script Python/JS", "Escreva e explique um script (Python ou JavaScript) para: "],
+      ["Analisar arquivo", "Vou anexar PDF/planilha/documento. Resuma, cruze dados, converta e aponte problemas. Objetivo: "],
+      ["Relatório exportável", "Faça uma pesquisa profunda com tabela comparativa e conclusão pronta para enviar. Tema: "]]],
+    ["🎨 Imagem e vídeo", [
+      ["Arte publicitária", "Crie uma imagem/arte publicitária para: "],
+      ["Carrossel", "Monte a estrutura visual de um carrossel de Instagram (capa, slides, legendas e CTA) sobre: "],
+      ["Roteiro de Reels", "Crie o roteiro de um vídeo curto (Reels/Stories) com cenas, falas, textos na tela e prompt de animação para: "]]],
+    ["📷 Instagram / Meta", [
+      ["Quem não me segue de volta", "Para auditar seguidores, vou colar as listas de seguidores e seguindo (exportadas do Instagram). Cruze e liste quem não me segue de volta. Listas: "],
+      ["Calendário editorial", "Monte um calendário editorial de 30 dias com formatos, ganchos e horários para o nicho: "],
+      ["Auditar concorrente", "Audite este perfil concorrente (pontos fortes, fraquezas, frequência, formatos e o que copiar): "],
+      ["Posts salvos → ação", "Vou descrever/anexar um post salvo (receita, look ou lugar). Transforme em lista de compras, roteiro ou onde comprar. Post: "],
+      ["Marketplace: negociar", "Redija mensagens para negociar no Marketplace (compra ou venda), com contraproposta e limite de preço. Produto: "],
+      ["Threads: rascunhos", "Crie 5 rascunhos de posts para o Threads sobre assuntos em alta em: "]]],
+    ["🛍️ Compras e viagens", [
+      ["Comparar preços", "Pesquise e compare o preço deste produto nas principais lojas do Brasil (Magalu, Shopee, Amazon, Renner, Carrefour etc.), cupons e melhor custo-benefício: "],
+      ["Rastrear pedido", "Me diga como rastrear e interpretar o status deste pedido/código: "],
+      ["Roteiro de viagem", "Monte um roteiro completo (voos, hotéis, passeios, orçamento) comparando Decolar, CVC e Trivago para: "],
+      ["Reserva/ingresso", "Ache opções de restaurante/ingresso/cinema (OpenTable, Ticketmaster, Cinépolis) e prepare tudo para eu confirmar: "],
+      ["Corrida Uber", "Estime preço e tempo de uma corrida (Uber) e encaixe no meu roteiro: "]]],
+    ["📅 Produtividade", [
+      ["Caça-assinaturas", "Vou colar e-mails/faturas. Identifique cobranças recorrentes, some o gasto anual e diga como cancelar cada uma: "],
+      ["Resumir e-mails", "Resuma estes e-mails, filtre urgências e redija respostas no meu estilo para eu aprovar: "],
+      ["Agenda inteligente", "Encontre janelas livres e proponha blocos de foco/reuniões sem conflito com esta agenda: "],
+      ["Plano de estudo", "Monte um plano de estudo (Coursera/Kindle/Goodreads) com metas semanais para: "]]],
+    ["❤️ Saúde e casa", [
+      ["Treino adaptável", "Ajuste minha planilha de exercícios considerando que perdi estes treinos e meu sono/batimentos: "],
+      ["Rotina Smart Home", "Crie rotinas de casa inteligente (manhã, saída, noite) para estes dispositivos: "],
+      ["Playlist Spotify", "Monte uma playlist para este momento/humor (lista de faixas): "]]]
+  ];
+  var STORES = [["Magalu", "https://www.magazineluiza.com.br"], ["Shopee", "https://shopee.com.br"], ["Renner", "https://www.lojasrenner.com.br"], ["Riachuelo", "https://www.riachuelo.com.br"], ["Boticário", "https://www.boticario.com.br"], ["Natura", "https://www.natura.com.br"], ["Raia Drogasil", "https://www.drogasil.com.br"], ["Carrefour", "https://www.carrefour.com.br"], ["Rappi", "https://www.rappi.com.br"], ["Decolar", "https://www.decolar.com"], ["CVC", "https://www.cvc.com.br"], ["Trivago", "https://www.trivago.com.br"], ["Ticketmaster", "https://www.ticketmaster.com.br"], ["Cinépolis", "https://cinepolis.com.br"], ["OpenTable", "https://www.opentable.com"], ["Uber", "https://m.uber.com"], ["Gmail", "https://mail.google.com"], ["Agenda", "https://calendar.google.com"], ["Drive", "https://drive.google.com"], ["Outlook", "https://outlook.live.com"], ["Notion", "https://notion.so"], ["Trello", "https://trello.com"], ["Slack", "https://slack.com"], ["GitHub", "https://github.com"], ["Canva", "https://canva.com"], ["Figma", "https://figma.com"], ["Spotify", "https://open.spotify.com"], ["Coursera", "https://coursera.org"], ["Instagram", "https://instagram.com"], ["WhatsApp", "https://web.whatsapp.com"], ["Messenger", "https://messenger.com"], ["Threads", "https://threads.net"]];
+  /* 2. Vigias (rodam com o Jarvis aberto) */
+  function watches() { return J("watch", []); }
+  function checkWatch(w) {
+    if (typeof W.callAI !== "function") return Promise.resolve();
+    return W.callAI([{ role: "user", content: "Vigia: " + w.what + "\nPesquise agora na web. Responda só JSON: {\"mudou\":true|false,\"resumo\":\"...\"}. mudou=true apenas se houver novidade relevante (preço caiu, disponível, vaga aberta) em relação a: " + (w.last || "(primeira checagem)") }], "Você é um vigia de monitoramento. Responda somente JSON.", { temp: 0.1 })
+      .then(function (r) {
+        var t = typeof r === "string" ? r : (r && (r.text || r.reply)) || "", m = t.match(/\{[\s\S]*\}/), o = m ? JSON.parse(m[0]) : null;
+        var all = watches(), x = all.filter(function (a) { return a.id === w.id; })[0]; if (!x) return;
+        x.at = Date.now(); if (o && o.resumo) x.last = o.resumo.slice(0, 300); s("watch", JSON.stringify(all));
+        if (o && o.mudou) notify("👁️ Vigia: " + w.what, o.resumo);
+      }).catch(function () {});
+  }
+  function notify(t, b) { try { if (W.toast) W.toast(t + " — " + b, 9000); if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification(t, { body: b }); } catch (e) {} }
+  setInterval(function () {
+    if (D.hidden && false) return; var now = Date.now();
+    watches().forEach(function (w) { if (w.on && now - (w.at || 0) > w.min * 60000) checkWatch(w); });
+    /* rotina diária */
+    var rt = J("routine", null);
+    if (rt && rt.on) { var d = new Date(), hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2), key = d.toDateString();
+      if (hm >= rt.time && rt.done !== key && typeof W.callAI === "function") { rt.done = key; s("routine", JSON.stringify(rt));
+        W.callAI([{ role: "user", content: rt.prompt }], "Você faz resumos diários agendados. Seja direto.", {}).then(function (r) { var t = typeof r === "string" ? r : (r && (r.text || r.reply)) || ""; notify("⏰ Rotina diária", t.slice(0, 400)); if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission(); }).catch(function () {}); } }
+  }, 60000);
+  /* 3. Painel */
+  var MASTER = "PROTOCOLO MESTRE (qualidade máxima): 1) Antes de responder, raciocine em silêncio: qual é o objetivo real do pedido, o que o usuário já sabe e o que falta. 2) A primeira frase já traz a resposta; depois só o que agrega: números, exemplos concretos e passos que dá para executar hoje. 3) Nada genérico: se a frase serviria para qualquer pessoa, reescreva com o contexto dele. 4) Confira contas, datas e fatos; se não tiver certeza, diga o que é incerto e como verificar, nunca invente. 5) Em pedidos complexos, entregue a melhor opção, diga por que ela venceu as outras e aponte os riscos reais. 6) Se faltar um dado essencial, assuma o mais provável, avise em uma linha e entregue assim mesmo. 7) Em respostas longas, termine com uma linha '👉 Próximo passo:' com a ação mais útil. Em voz ou respostas de 1 a 2 frases, ignore o item 7 e o excesso de estrutura.";
+  function masterCard() {
+    return '<div class="mc"><h3>🧠 Modo Mestre</h3><small>Faz o Jarvis raciocinar antes, ir direto ao ponto, conferir fatos, admitir o que não sabe e sugerir o próximo passo. Vale para todas as respostas.</small><label style="display:block;margin-top:8px"><input id="muMaster" type="checkbox" style="width:auto"' + (g("master", "1") !== "0" ? " checked" : "") + '> Ativado</label></div>';
+  }
+  function build() {
+    if (M || !$("vSettings")) return;
+    var nav = $("snav"), vs = $("vSettings"), dados = vs.querySelector('.cat[data-c="dados"]');
+    M = D.createElement("div"); M.className = "cat hidden"; M.setAttribute("data-c", "wr"); M.id = "museHub";
+    M.innerHTML = '<style>#museHub .mb{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--glass2);color:var(--txt);font-size:13px}#museHub .mc{border:1px solid var(--line);background:var(--cardbg);border-radius:14px;padding:12px;margin-bottom:10px}#museHub input,#museHub textarea,#museHub select{width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--glass);color:var(--txt);margin-top:6px;font-size:14px}#museHub h3{margin:0 0 8px;font-size:15px}#museHub small{color:var(--dim)}#museHub .g{display:flex;flex-wrap:wrap;gap:6px}@keyframes wrspin{to{transform:rotate(360deg)}}</style><div id="muBody"></div>';
+    vs.insertBefore(M, dados);
+    if (nav && !nav.querySelector('[data-c="wr"]')) { var b = D.createElement("button"); b.type = "button"; b.setAttribute("data-c", "wr"); b.innerHTML = (typeof ico === "function" ? ico("wr", 2) : "") + "CENTRAL WR"; nav.insertBefore(b, nav.querySelector('[data-c="dados"]')); b.onclick = function () { render(); showSettingsTab("wr"); }; }
+    render();
+  }
+  var S24 = "// JARVIS 24H v2 - roda no Google, mesmo com o celular desligado\nconst GEMINI_KEY = \"COLE_AQUI_A_CHAVE_DO_GEMINI\";\nconst IG_TOKEN = \"\"; // opcional: cole aqui o token do Instagram\nconst MODELO = \"gemini-3.5-flash\";\nconst REGRAS = \"Voce e o atendente da ZENON, marca de roupas masculinas. Responda curto, simpatico e em portugues. Nunca invente preco, estoque ou prazo.\";\n\nfunction prop_(k, v) {\n  const p = PropertiesService.getScriptProperties();\n  if (v === undefined) return p.getProperty(k);\n  p.setProperty(k, String(v));\n}\nfunction email_(assunto, corpo) { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), assunto, corpo); }\nfunction erro_(onde, e) {\n  const ult = Number(prop_(\"ult_erro\") || 0);\n  if (Date.now() - ult < 12 * 3600000) return;\n  prop_(\"ult_erro\", Date.now());\n  email_(\"Jarvis 24h: deu problema (\" + onde + \")\", String((e && e.message) || e) + \"\\n\\nSe falar do token do Instagram, ele venceu: gere outro e estenda para 60 dias.\");\n}\nfunction gemini_(p) {\n  for (let i = 0; i < 3; i++) {\n    const r = UrlFetchApp.fetch(\"https://generativelanguage.googleapis.com/v1beta/models/\" + MODELO + \":generateContent?key=\" + GEMINI_KEY, {\n      method: \"post\", contentType: \"application/json\", muteHttpExceptions: true,\n      payload: JSON.stringify({ contents: [{ parts: [{ text: p }] }] })\n    });\n    const j = JSON.parse(r.getContentText());\n    if (j.candidates && j.candidates[0] && j.candidates[0].content) return j.candidates[0].content.parts.map(x => x.text || \"\").join(\"\");\n    if (i === 2) throw new Error(\"Gemini nao respondeu: \" + (j.error ? j.error.message : \"sem resposta\"));\n    Utilities.sleep(4000 * (i + 1));\n  }\n}\nfunction ig_(path) {\n  const base = IG_TOKEN.indexOf(\"IG\") === 0 ? \"https://graph.instagram.com/v21.0\" : \"https://graph.facebook.com/v21.0\";\n  const r = UrlFetchApp.fetch(base + path + (path.indexOf(\"?\") > -1 ? \"&\" : \"?\") + \"access_token=\" + encodeURIComponent(IG_TOKEN), { muteHttpExceptions: true });\n  const j = JSON.parse(r.getContentText());\n  if (j.error) throw new Error(\"Instagram: \" + j.error.message);\n  return j;\n}\n\nfunction vigiarInstagram() {\n  if (!IG_TOKEN) return;\n  try {\n    const inicio = Date.now(), desde = Number(prop_(\"ultima\") || inicio - 3600000), out = [];\n    const d = ig_(\"/me/conversations?platform=instagram&limit=25&fields=updated_time,messages.limit(3){message,from,created_time}\");\n    const eu = (ig_(\"/me?fields=username\").username || \"\").toLowerCase();\n    (d.data || []).forEach(c => {\n      if (new Date(c.updated_time).getTime() < desde) return;\n      const m = c.messages && c.messages.data && c.messages.data[0];\n      if (!m || !m.message || ((m.from && m.from.username) || \"\").toLowerCase() === eu) return;\n      let sug;\n      try { sug = gemini_(REGRAS + \"\\nO cliente disse: \" + m.message + \"\\nEscreva a resposta.\"); } catch (e) { sug = \"(Gemini falhou: \" + e.message + \")\"; }\n      out.push(\"De @\" + ((m.from && m.from.username) || \"?\") + \": \" + m.message + \"\\n=> Sugestao: \" + sug);\n    });\n    if (out.length) email_(\"Instagram: \" + out.length + \" mensagem(ns) nova(s)\", out.join(\"\\n\\n\"));\n    prop_(\"ultima\", inicio);\n  } catch (e) { erro_(\"Instagram\", e); }\n}\nfunction resumoDiario() {\n  try {\n    email_(\"Resumo do dia - Jarvis\", gemini_(REGRAS + \"\\nFaca um resumo curto para comecar o dia: 3 ideias de conteudo para a marca e 1 tarefa prioritaria.\"));\n  } catch (e) { erro_(\"Resumo\", e); }\n}\nfunction testar() { vigiarInstagram(); resumoDiario(); }\nfunction instalar() {\n  desligar();\n  ScriptApp.newTrigger(\"vigiarInstagram\").timeBased().everyHours(1).create();\n  ScriptApp.newTrigger(\"resumoDiario\").timeBased().everyDays(1).atHour(8).create();\n  email_(\"Jarvis 24h ligado\", \"Tudo certo! Se algo parar de funcionar, voce recebe um e-mail aqui explicando o motivo.\");\n}\nfunction desligar() { ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t)); }\n";
+  function heroCard() { return "<div class=\"mc\" style=\"text-align:center\"><svg viewBox=\"0 0 200 120\" width=\"100%\" style=\"max-width:250px\"><defs><linearGradient id=\"wrg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#3b82f6\"/><stop offset=\"1\" stop-color=\"#7c3aed\"/></linearGradient></defs><circle cx=\"100\" cy=\"60\" r=\"54\" fill=\"none\" stroke=\"var(--line)\" stroke-dasharray=\"3 6\"/><circle cx=\"100\" cy=\"60\" r=\"44\" fill=\"none\" stroke=\"url(#wrg)\" stroke-width=\"3\"/><g style=\"transform-origin:100px 60px;animation:wrspin 14s linear infinite\"><circle cx=\"100\" cy=\"6\" r=\"4\" fill=\"#3b82f6\"/><circle cx=\"154\" cy=\"60\" r=\"3\" fill=\"#7c3aed\"/></g><path d=\"M76 44l9 32 15-24 15 24 9-32\" fill=\"none\" stroke=\"url(#wrg)\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><div><b>CENTRAL WR</b><br><small>Seu Jarvis trabalhando por você, 24h</small></div></div>"; }
+
+  var ICK = "jarvis_appicon";
+  function applyIcon(u) { try { var l = D.querySelector('link[rel="apple-touch-icon"]'); if (!l) { l = D.createElement("link"); l.rel = "apple-touch-icon"; D.head.appendChild(l); } if (!l.dataset.orig) l.dataset.orig = l.href; l.href = u || l.dataset.orig; } catch (e) {} }
+  try { var _iu = localStorage.getItem(ICK); if (_iu) applyIcon(_iu); } catch (e) {}
+  function iconCard() {
+    var u = ""; try { u = localStorage.getItem(ICK) || ""; } catch (e) {}
+    return '<div class="mc"><h3>📱 Foto do app no iPhone</h3><small>Escolha uma foto e ela vira o ícone do Jarvis na tela inicial do iPhone.</small><div style="display:flex;gap:12px;align-items:center;margin:10px 0">' +
+      (u ? '<img src="' + u + '" alt="" style="width:64px;height:64px;border-radius:14px;object-fit:cover">' : '<div style="width:64px;height:64px;border-radius:14px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--dim)">🖼</div>') +
+      '<div class="g"><button class="mb" data-act="icpick">Escolher foto</button>' + (u ? '<button class="mb" data-act="icdel">Remover</button>' : '') + '</div></div><input type="file" id="muIcFile" accept="image/*" style="display:none">' +
+      '<ol style="padding-left:18px;margin:8px 0;line-height:1.5"><li>Faça isso <b>no Safari</b>, abrindo o Jarvis pelo link (não pelo ícone da tela inicial).</li><li>Toque em <b>Escolher foto</b> e selecione a imagem.</li><li>Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</li><li>Se o Jarvis já estava na tela inicial, o iPhone só pega a foto nova ao adicionar de novo (apague o ícone velho depois).</li></ol>' +
+      '<small>⚠️ O app da tela inicial guarda os dados separados do Safari, então o novo ícone pode abrir vazio. Antes, vá em Ajustes, Dados, Exportar conversas.</small></div>';
+  }
+  function pickIcon(file) {
+    var r = new FileReader();
+    r.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var c = D.createElement("canvas"); c.width = c.height = 180; var x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, 180, 180);
+        var m = Math.min(im.width, im.height), sx = (im.width - m) / 2, sy = (im.height - m) / 2; x.drawImage(im, sx, sy, m, m, 0, 0, 180, 180);
+        var u = c.toDataURL("image/png"); try { localStorage.setItem(ICK, u); } catch (e) { if (W.toast) W.toast("Não consegui salvar a foto", 3000); return; }
+        applyIcon(u); if (W.toast) W.toast("✅ Foto escolhida. Agora adicione à Tela de Início", 4000); render();
+      };
+      im.onerror = function () { if (W.toast) W.toast("Não consegui abrir essa imagem", 3000); };
+      im.src = r.result;
+    };
+    r.readAsDataURL(file);
+  }
+  function h24Card() { return "<div class=\"mc\"><h3>⏰ Trabalhar 24h (mesmo com o app fechado)</h3><small>O Jarvis fecha quando você sai do Safari. Para ele continuar, um robozinho grátis do Google (Apps Script) roda no seu lugar: a cada hora olha as mensagens novas do Instagram e manda no seu e-mail com resposta sugerida, e todo dia às 8h manda um resumo.</small><ol style=\"padding-left:18px;margin:8px 0;line-height:1.5\"><li>Toque em <b>Copiar código</b>.</li><li>Abra <b>script.google.com</b> e toque em <b>Novo projeto</b>. Apague o que tiver e cole o código.</li><li>No começo do código, troque <b>COLE_AQUI_A_CHAVE_DO_GEMINI</b> pela sua chave do Gemini (a mesma dos Ajustes). Se já conectou o Instagram, cole o token entre as aspas de <b>IG_TOKEN</b>.</li><li>No topo, escolha a função <b>instalar</b> e toque em <b>Executar</b>. Autorize quando o Google pedir (Avançado, depois Acessar).</li><li>Pronto! Para desligar, execute a função <b>desligar</b>.</li></ol><button class=\"mb\" data-act=\"cp24\">📋 Copiar código</button><div id=\"mu24\" style=\"margin-top:6px;font-size:13px\"></div><small>Por segurança, ele só sugere respostas por e-mail. Quem responde no Instagram é você.</small><div style=\"margin-top:8px\"><b>Parou de funcionar?</b><br><small>O token do Instagram vence (o curto dura umas 2h, o estendido uns 60 dias). Agora o robô lembra de todas as mensagens que ele não conseguiu ver e te manda um e-mail dizendo o motivo, em vez de ficar calado. Para usar essa versão, toque em Copiar código, cole no lugar do código antigo no Google Script, coloque a chave de novo e execute <b>instalar</b> outra vez. Para testar na hora, execute <b>testar</b>.</small></div></div>"; }
+  function copy24() {
+    var o = $("mu24"), ok = function () { if (o) o.textContent = "✅ Código copiado! Agora cole no Google Script."; }, fb = function () { var a = D.createElement("textarea"); a.value = S24; D.body.appendChild(a); a.select(); try { D.execCommand("copy"); ok(); } catch (e) { if (o) o.textContent = "Não consegui copiar."; } a.remove(); };
+    try { navigator.clipboard.writeText(S24).then(ok, fb); } catch (e) { fb(); }
+  }
+  function render() {
+    var h = heroCard() + iconCard() + h24Card() + masterCard() + '<div class="mc"><h3>🎭 Personalizar o agente</h3><small>Nome, avatar e tom valem para todas as respostas.</small><input id="muName" placeholder="Nome (ex: Jolly)" value="' + esc(g("name", "")) + '"><input id="muAv" placeholder="Avatar (emoji)" maxlength="4" value="' + esc(g("av", "")) + '"><input id="muTone" placeholder="Tom/personalidade (ex: direto e bem-humorado)" value="' + esc(g("tone", "")) + '"><button class="mb" id="muSave" style="margin-top:8px">Salvar</button></div>';
+    h += '<div class="mc"><h3>👁️ Vigias (preço, vaga, ingresso, mesa)</h3><small>Checam na web em intervalos enquanto o Jarvis estiver aberto e avisam quando algo mudar.</small><input id="muWhat" placeholder="O que vigiar? (ex: preço do iPhone 15 na Magalu abaixo de R$3.500)"><select id="muEvery"><option value="15">A cada 15 min</option><option value="60" selected>A cada 1 hora</option><option value="360">A cada 6 horas</option></select><button class="mb" id="muAdd" style="margin-top:8px">+ Adicionar vigia</button><div id="muWL" style="margin-top:8px">' +
+      watches().map(function (w) { return '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span style="flex:1">' + esc(w.what) + '<br><small>' + (w.last ? esc(w.last.slice(0, 90)) : "aguardando 1ª checagem") + '</small></span><button class="mb" data-wt="' + w.id + '">' + (w.on ? "⏸" : "▶") + '</button><button class="mb" data-wd="' + w.id + '">🗑</button></div>'; }).join("") + '</div></div>';
+    var rt = J("routine", { time: "08:00", prompt: "Resuma as principais notícias do meu setor e dê 3 ideias de conteúdo.", on: false });
+    h += '<div class="mc"><h3>⏰ Rotina diária agendada</h3><small>Envia o resumo no horário (notificação/aviso no Jarvis, com o app aberto).</small><input id="muRt" type="time" value="' + rt.time + '"><textarea id="muRp" rows="2">' + esc(rt.prompt) + '</textarea><label style="display:block;margin-top:6px"><input id="muRo" type="checkbox" style="width:auto"' + (rt.on ? " checked" : "") + '> Ativar</label><button class="mb" id="muRs" style="margin-top:8px">Salvar rotina</button></div>';
+    SC.forEach(function (c) { h += '<div class="mc"><h3>' + c[0] + '</h3><div class="g">' + c[1].map(function (a, i) { return '<button class="mb" data-sc="' + SC.indexOf(c) + ":" + i + '">' + a[0] + '</button>'; }).join("") + '</div></div>'; });
+    h += '<div class="mc"><h3>🔗 Lojas e apps (abrem em nova aba)</h3><small>Citar o nome da loja no chat funciona; para acionar o app direto, use o atalho.</small><div class="g" style="margin-top:8px">' + STORES.map(function (x) { return '<button class="mb" data-u="' + x[1] + '">' + x[0] + '</button>'; }).join("") + '</div></div>';
+    var off = {}; try { off = LS.json("search_off", {}); } catch (e) {}
+    var bl = Object.keys(off).filter(function (k) { return off[k] > Date.now(); });
+    h += '<div class="mc"><h3>🔎 Pesquisa na web</h3><small>Usa o Google Search do próprio Gemini (precisa da chave do Gemini e de "Pesquisa na internet" ligada nos Ajustes). Status: ' + (bl.length ? '<b style="color:#ef4444">bloqueada temporariamente em ' + esc(bl.join(", ")) + '</b> (erro ou limite do Gemini)' : '<b style="color:#10b981">ativa</b>') + '</small><div class="g" style="margin-top:8px"><button class="mb" data-act="st">Testar pesquisa agora</button><button class="mb" data-act="sr">Reativar pesquisa</button></div><div id="muSrOut" style="margin-top:8px;font-size:13px"></div></div>';
+    h += '<div class="mc"><h3>🛡️ Segurança</h3><small>Aprovação obrigatória: nada de compra, reserva, post, e-mail ou DM sem confirmação sua. Sem Pix direto, sem burlar biometria, sem ações em massa proibidas (unfollow/curtidas em lote). Sem tarefas infinitas sem supervisão.</small></div>';
+    h += '<div class="mc"><h3>ℹ️ Limites do Jarvis (arquivo HTML)</h3><small>Não existe computador na nuvem: vigias e rotinas rodam só com o Jarvis aberto; WhatsApp, login em lojas, cartão virtual (Link/Stripe), 1Password, Gmail/Agenda e Spotify nativos precisam de servidor e contas oficiais. Captcha/2FA você resolve na própria aba.</small></div>';
+    $("muBody").innerHTML = h; bind();
+  }
+  function bind() {
+    var _f = $("muIcFile"); if (_f) _f.onchange = function () { if (this.files && this.files[0]) pickIcon(this.files[0]); this.value = ""; };
+    $("muMaster").onchange = function () { s("master", this.checked ? "1" : "0"); if (W.toast) W.toast(this.checked ? "🧠 Modo Mestre ligado" : "Modo Mestre desligado", 2500); };
+    $("muSave").onclick = function () { s("name", $("muName").value.trim()); s("av", $("muAv").value.trim()); s("tone", $("muTone").value.trim()); if (W.toast) W.toast("✅ Agente atualizado", 2500); };
+    $("muAdd").onclick = function () { var v = $("muWhat").value.trim(); if (!v) return; var a = watches(); var w = { id: "w" + Date.now(), what: v, min: +$("muEvery").value, on: true, at: 0 }; a.push(w); s("watch", JSON.stringify(a)); if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission(); checkWatch(w); render(); };
+    $("muRs").onclick = function () { s("routine", JSON.stringify({ time: $("muRt").value, prompt: $("muRp").value, on: $("muRo").checked, done: "" })); if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission(); if (W.toast) W.toast("✅ Rotina salva", 2500); };
+    $("muBody").onclick = function (e) {
+      var t = e.target, a = t.getAttribute && t.getAttribute.bind(t); if (!a) return;
+      if (a("data-sc")) { var p = a("data-sc").split(":"); var it = SC[+p[0]][1][+p[1]]; close(); var inp = $("txt"); if (inp) { inp.value = it[1]; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.focus(); } return; }
+      if (a("data-act") === "sr") { try { LS.set("search_off", "{}"); LS.set("web_search", "1"); } catch (e) {} if (W.toast) W.toast("✅ Pesquisa reativada", 2500); render(); return; }
+      if (a("data-act") === "st") { var o = $("muSrOut"); o.textContent = "Pesquisando…"; W.callAI([{ role: "user", content: "Pesquise na web agora: qual a cotação do dólar hoje em reais? Cite a fonte e o horário." }], "", { deep: false }).then(function (r) { var t = typeof r === "string" ? r : (r && (r.text || r.reply)) || JSON.stringify(r); o.textContent = "✅ " + t.slice(0, 400); }).catch(function (er) { o.textContent = "❌ " + (er && er.message || er) + " — confira a chave do Gemini, o modelo e o limite (cota) da sua conta."; }); return; }
+      if (a("data-act") === "icpick") { var _g = $("muIcFile"); if (_g) _g.click(); return; }
+      if (a("data-act") === "icdel") { try { localStorage.removeItem(ICK); } catch (e) {} applyIcon(""); render(); return; }
+      if (a("data-act") === "cp24") { copy24(); return; }
+      if (a("data-u")) { W.open(a("data-u"), "_blank", "noopener"); return; }
+      if (a("data-wt")) { var l = watches(); l.forEach(function (w) { if (w.id === a("data-wt")) w.on = !w.on; }); s("watch", JSON.stringify(l)); render(); }
+      if (a("data-wd")) { s("watch", JSON.stringify(watches().filter(function (w) { return w.id !== a("data-wd"); }))); render(); }
+    };
+  }
+  function open() { build(); render(); try { showView("vSettings"); showSettingsTab("wr"); if (typeof setSide === "function") setSide(false); } catch (e) {} }
+  function close() { try { showView("vChat"); } catch (e) {} }
+  W.Muse = { open: open };
+  function inject() {
+    if ($("museSet")) return true; var a = $("igSet") || $("v15set"); if (!a) return false;
+    a.insertAdjacentHTML("afterend", '<div class="li col" id="museSet"><b>✨ CENTRAL WR</b><small class="im">Vigias, rotinas diárias, personalização do agente e atalhos para tarefas em cadeia, compras, viagens, Instagram e produtividade.</small><button type="button" id="museOpen" style="margin-top:8px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--glass2);color:var(--txt)">Abrir CENTRAL WR</button></div>');
+    $("museOpen").onclick = open; return true;
+  }
+  function wire() { var b = $("sMuse"); if (b) b.onclick = function () { open(); }; }
+  wire(); D.addEventListener("DOMContentLoaded", wire);
+  new MutationObserver(function () { if (!$("museSet")) inject(); }).observe(D.body, { childList: true, subtree: true });
+  build(); inject();
 })();
 </script>
 </body>
