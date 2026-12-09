@@ -669,6 +669,26 @@ html[data-theme=light] .jarvis-logo .logo-light{display:block}
 .sx{display:none!important}.searching #snav{display:none!important}
 .searching .cat:not(.hidden)::before{display:block;margin:10px 4px 2px;font-weight:700;font-size:13px;color:var(--dim);content:attr(data-n)}
 #uAvatar{flex-wrap:wrap}#uAvatar button{flex:1 1 30%}
+
+/* animações da escrita do Jarvis */
+.wa{display:inline-block;animation-fill-mode:both;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
+.wa-maquina{display:inline;animation-name:waType;animation-duration:.01s;animation-timing-function:steps(1)}
+.wa-suave{animation-name:waSuave;animation-duration:.5s}
+.wa-subir{animation-name:waSubir;animation-duration:.6s;animation-timing-function:cubic-bezier(.16,1,.3,1)}
+.wa-brilho{animation-name:waGlow;animation-duration:1s;animation-timing-function:ease-out}
+.wa-desfoque{animation-name:waBlur;animation-duration:.7s;animation-timing-function:ease-out}
+.wa-pop{animation-name:waPop;animation-duration:.55s;animation-timing-function:cubic-bezier(.34,1.56,.64,1)}
+.wa.emo{display:inline-block;animation-name:waEmo;animation-duration:.8s;animation-timing-function:cubic-bezier(.34,1.56,.64,1)}
+@keyframes waType{0%{opacity:0}100%{opacity:1}}
+@keyframes waSuave{0%{opacity:0;transform:translateY(.4em)}100%{opacity:1;transform:none}}
+@keyframes waSubir{0%{opacity:0;transform:translateY(1em)}100%{opacity:1;transform:none}}
+@keyframes waGlow{0%{opacity:0;color:var(--acc);text-shadow:0 0 14px var(--acc)}25%{opacity:1;color:var(--acc);text-shadow:0 0 14px var(--acc)}100%{opacity:1}}
+@keyframes waBlur{0%{opacity:0;filter:blur(7px)}100%{opacity:1;filter:blur(0)}}
+@keyframes waPop{0%{opacity:0;transform:scale(.4)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes waEmo{0%{opacity:0;transform:scale(.2) rotate(-25deg)}100%{opacity:1;transform:none}}
+.waDemo{min-height:3.2em;padding:10px 12px;border:1px solid var(--line);border-radius:12px;line-height:1.5;margin-top:8px}
+html.no-motion .wa{animation:none!important}
+@media (prefers-reduced-motion:reduce){.wa{animation:none!important}}
 </style>
 
 <style id="jarvis-v2-style">
@@ -1005,6 +1025,7 @@ html.busy :is(.hdr,.tabs,.chip,.ic,.row,.qc,.btn){-webkit-backdrop-filter:none!i
 html.busy .gsteps .gs *{will-change:auto}
 #msgs .m.live .lv>*{will-change:opacity,transform}
 </style>
+<link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 </head>
 <body>
 <div id="gemini-fx" aria-hidden="true"><i class="gb b1"></i><i class="gb b2"></i><i class="gb b3"></i><i class="gb b4"></i></div>
@@ -1217,6 +1238,7 @@ html.busy .gsteps .gs *{will-change:auto}
 
       <!-- Loja -->
       <div class="cat" data-c="escrita">
+        <div class="grp"><div class="gt">Animação da escrita</div><div class="gl"><div class="li col"><b>Como o Jarvis escreve</b><select class="wide" id="wAnimS"></select><div class="waDemo" id="wAnimDemo"></div><small>Como as letras e os desenhos (emojis) aparecem enquanto o Jarvis responde. Toque no exemplo para ver de novo.</small></div></div></div>
         <div class="grp"><div class="gt">Tema do texto</div><div class="gl"><div class="li" style="display:block"><div class="v13ch" data-k="theme"><button type="button" data-v="padrao">Padrão</button><button type="button" data-v="sepia">Sépia</button><button type="button" data-v="paper">Papel</button><button type="button" data-v="contrast">Contraste</button><button type="button" data-v="terminal">Terminal</button></div></div></div></div>
         <div class="grp"><div class="gt">Fonte e tamanho</div><div class="gl"><div class="li" style="display:block"><div class="v13ch" data-k="font"><button type="button" data-v="padrao">Padrão</button><button type="button" data-v="serif">Serifa</button><button type="button" data-v="mono">Mono</button></div><div class="v13ch" data-k="size" style="margin-top:8px"><button type="button" data-v="p">Pequeno</button><button type="button" data-v="m">Médio</button><button type="button" data-v="g">Grande</button></div></div></div></div>
         <div class="grp"><div class="gt">Marcações automáticas</div><div class="gl">
@@ -1473,7 +1495,7 @@ const DEFAULTS = {
   b44_token: "", b44_watch: "0", b44_every: "2", b44_speak: "1", b44_ask: "1", b44_confirm: "0", b44_tr: "direct",
   notify_on: "1", notify_sound: "1", notify_vib: "1", notify_title: "1", notify_sys: "0", notify_always: "0", stt_sens: "7",
  
-  verify_on: "0", verify_fix: "0", quality_mode: "fast", pers_swear: "1", srv_on: "0", srv_url: "", srv_token: "", srv_ai: "0", srv_img: "0", srv_store: "0", img_size: "auto", img_quality: "auto", img_bg: "auto", img_confirm: "0", openai_key: "", openai_model: "", img_daily: "40", img_provider: "free", write_speed: "2",
+  write_anim: "suave", verify_on: "0", verify_fix: "0", quality_mode: "fast", pers_swear: "1", srv_on: "0", srv_url: "", srv_token: "", srv_ai: "0", srv_img: "0", srv_store: "0", img_size: "auto", img_quality: "auto", img_bg: "auto", img_confirm: "0", openai_key: "", openai_model: "", img_daily: "40", img_provider: "free", write_speed: "2",
   voice_fb: "0", gem_voice: "Charon", gem_voice_custom: "", gem_style: "ágil e direto, falando rápido e com pausas bem curtas", v_rate: "1",
   g_url: "", g_pass: "", g_sheet: "", g_ok: "0", s_cat: "look", jarvis_bar: "1"
 };
@@ -2192,7 +2214,7 @@ function googlePrompt() {
 
 /* Conversa com o Gemini e executa ações do Google até a resposta final.
    o.audio = a última mensagem do usuário é um áudio (o modelo ouve e responde de uma vez só). */
-const NEEDS_WEB = /not[ií]cia|[úu]ltimas|recente|cota[çc]|d[óo]lar|clima|previs[aã]o|placar|quanto (custa|est[aá])|quem (ganhou|[ée] o atual)|lan[çc]amento|202[5-9]|pesquis|busca|internet|http|procur|ach[ae] |encontr|compar|pre[çc]o|onde (comprar|achar|encontrar)|vigia|na web|no google|site |link /i;
+const NEEDS_WEB = /not[ií]cia|[úu]ltimas|recente|cota[çc]|d[óo]lar|clima|previs[aã]o|placar|quanto (custa|est[aá])|quem (ganhou|[ée] o atual)|lan[çc]amento|202[5-9]|pesquis|busca|internet|http|procur|ach[ae] |encontr|compar(a|e|ar) (pre[çc]|valor)|pre[çc]o (do|da|de|dos|das) (mercado|concorr)|concorrente|onde (comprar|achar|encontrar)|vigia|na web|no google|ach[ae] (na|no) (internet|web|google)/i;
 function wantsWeb(turns) {
   const l = (turns || []).slice().reverse().find(x => x.role === "user");
   const s = l ? (l.content || (l.parts || []).map(p => p.text || "").join(" ")) : "";
@@ -2207,12 +2229,13 @@ async function converse(turns, o) {
   if (web) { Think.step("Pesquisando na internet…"); Think.later("Cruzando as fontes…", 2600); Think.later("Montando a resposta…", 5200); } else Think.later("Organizando a resposta…", 2500);
   let fast = Call.on || cfg("quality_mode") === "fast", think = cfg("quality_mode") === "deep" || !fast && cfg("quality_mode") === "balanced" && !V3.isComplex((o.ctx && o.ctx.text) || "", o);
   const recent = (turns || []).slice(-3).map(x => String(x.content || (x.parts || []).map(p => p.text || "").join(" "))).join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const integ = !Call.on && (gOn() || b44On() || Srv.storeOn() || (typeof finOn === "function" && finOn()) || (typeof igOn === "function" && igOn())) && ACT_INTENT.test(recent);      /* pedido que mexe na planilha, na loja, na calculadora, na agenda ou no e-mail */
+  const _lu = (turns || []).slice().reverse().find(x => x.role === "user"), lastMsg = String(_lu ? (_lu.content || (_lu.parts || []).map(p => p.text || "").join(" ")) : "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const integ = !Call.on && (gOn() || b44On() || Srv.storeOn() || (typeof finOn === "function" && finOn()) || (typeof igOn === "function" && igOn())) && !(window.trainerOn && window.trainerOn()) && (ACT_INTENT.test(lastMsg) || (lastMsg.length < 40 && ACT_INTENT.test(recent)));      /* pedido que mexe na planilha, na loja, na calculadora, na agenda ou no e-mail */
   if (integ) { fast = false; think = true; }                                                      /* aqui precisão vale mais que velocidade: modelo completo e pouco "chute" */
   const deep = !Call.on && !!(o.ctx && o.ctx.brand) && String((o.ctx && o.ctx.text) || "").trim().length >= 12 && cfg("zenon_deep") === "1";
   if (deep) { fast = false; think = false; Think.step("Pensando a fundo na ZENON…"); Think.later("Analisando e calculando…", 4000); Think.later("Buscando ideias fora da caixa…", 9000); }
   const crit = deep && !integ && !o.audio && cfg("zenon_review") === "1";
-  const ideas = !Call.on && !integ && !o.audio && IDEA_INTENT.test(norm(String((o.ctx && o.ctx.text) || "")));
+  const ideas = !Call.on && !integ && !o.audio && !(window.trainerOn && window.trainerOn()) && IDEA_INTENT.test(norm(String((o.ctx && o.ctx.text) || "")));
   if (ideas) { fast = false; if (!deep) { think = true; Think.step("Pensando diferente de todo mundo…"); Think.later("Descartando o óbvio…", 3500); Think.later("Testando cada ideia na prática…", 8000); Think.later("Montando a estratégia…", 15000); } }
   const len = cfg("voice_len"), maxTokens = Call.on ? ({ short: 150, long: 650 }[len] || 260) : (cfg("u_len") === "long" || ideas ? 8192 : 4096);
   const temp = Call.on ? Math.min(1.3, cfgNum("ai_temp") + .2) : (integ ? Math.min(cfgNum("ai_temp"), .3) : (ideas ? Math.max(cfgNum("ai_temp") || 0, 1) : undefined));
@@ -2696,7 +2719,16 @@ function updateComposerButtons() {
   if (sb.dataset.mode !== mode) { sb.dataset.mode = mode; sb.innerHTML = ico(mode, 2.4); sb.setAttribute("aria-label", busy ? "Parar" : "Enviar"); }
 }
 function autoGrow() {
-  const t = $("txt"); t.style.height = "auto"; t.style.height = Math.min(120, t.scrollHeight) + "px";
+  const t = $("txt");
+  if (t.clientWidth > 0) {
+    let g = autoGrow._g;
+    if (!g) { g = autoGrow._g = document.createElement("textarea"); g.setAttribute("aria-hidden", "true"); g.tabIndex = -1; g.rows = 1; g.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;height:auto;overflow:hidden;resize:none;border:0;margin:0;pointer-events:none"; document.body.appendChild(g); }
+    const cs = getComputedStyle(t);
+    g.style.width = t.clientWidth + "px"; g.style.font = cs.font; g.style.lineHeight = cs.lineHeight; g.style.letterSpacing = cs.letterSpacing; g.style.padding = cs.padding; g.style.boxSizing = cs.boxSizing;
+    g.value = t.value || " ";
+    const nh = Math.min(120, g.scrollHeight) + "px";
+    if (t.style.height !== nh) t.style.height = nh;
+  } else { t.style.height = "auto"; t.style.height = Math.min(120, t.scrollHeight) + "px"; }
   updateComposerButtons();
 }
 function submitComposer() {
@@ -6033,7 +6065,7 @@ async function sendMessage(text, opt) {
     ctx.code = code; ctx.urls = urls; ctx.redo = redo ? (opt.prevReply || "") : ""; ctx.forceCanvas = !!opt.forceCanvas;
     live = LiveMsg.make();
     const co = { ctx, signal: ctl.signal, onDelta: r => { live.update(r); if (!ctx.priv) { try { V9.light(text + " " + r); } catch (e) {} } }, code, urls, att: !!att };
-    if (code || urls.length) co.noWeb = true;
+    if (code || urls.length || (window.trainerOn && window.trainerOn())) co.noWeb = true;
     const raw = await converse(turns, co);
     Diag.mark("api");
     const drainP = ctl.signal.aborted ? Promise.resolve() : live.drain(ctl.signal);      /* a escrita termina de aparecer no ritmo escolhido, enquanto o resto já trabalha */
@@ -6428,22 +6460,25 @@ const V3 = {
   },
 
   /* comandos com "/" */
-  CMDS: [["pesquisa", "Pesquisa profunda", "várias buscas e um relatório com fontes"], ["painel", "Criar no painel", "texto, código ou página para editar e refinar"], ["analisar", "Analisar com código", "contas, tabelas e gráficos de verdade"], ["refazer", "Refazer a última resposta", "outra abordagem"]],
+  CMDS: [["estrategia", "Laboratório de estratégias", "ideias fora da caixa, testadas e com plano de 7 dias"], ["cliente", "Treino: cliente chato", "você vende, ele pressiona e no fim vem a nota"], ["fim", "Encerrar treino", "ver sua nota"], ["pesquisa", "Pesquisa profunda", "várias buscas e um relatório com fontes"], ["painel", "Criar no painel", "texto, código ou página para editar e refinar"], ["analisar", "Analisar com código", "contas, tabelas e gráficos de verdade"], ["refazer", "Refazer a última resposta", "outra abordagem"]],
   slashMenu() {
     const v = $("txt").value, old = $("v3slash"); if (old) old.remove();
     if (!/^\/[a-z]*$/i.test(v) || App.sending) return;
     const hits = this.CMDS.filter(c => c[0].startsWith(v.slice(1).toLowerCase())); if (!hits.length) return;
     const box = document.createElement("div"); box.id = "v3slash";
-    hits.forEach(c => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = "<b>/" + c[0] + "</b><small>" + c[1] + " · " + c[2] + "</small>"; b.onclick = () => { $("txt").value = "/" + c[0] + (c[0] === "refazer" ? "" : " "); autoGrow(); $("txt").focus(); V3.slashMenu(); if (c[0] === "refazer") submitComposer(); }; box.appendChild(b); });
+    hits.forEach(c => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = "<b>/" + c[0] + "</b><small>" + c[1] + " · " + c[2] + "</small>"; b.onclick = () => { $("txt").value = "/" + c[0] + (/^(refazer|fim)$/.test(c[0]) ? "" : " "); autoGrow(); $("txt").focus(); V3.slashMenu(); if (/^(refazer|fim)$/.test(c[0])) submitComposer(); }; box.appendChild(b); });
     $("composer").insertBefore(box, $("composer").firstChild);
   },
   slash(v) {
-    const m = /^\/(pesquisa|painel|analisar|refazer)\b\s*([\s\S]*)$/i.exec(v); if (!m) return false;
+    const m = /^\/(pesquisa|painel|analisar|refazer|cliente|fim|estrategia)\b\s*([\s\S]*)$/i.exec(v); if (!m) return false;
     const cmd = m[1].toLowerCase(), arg = m[2].trim(), clear = () => { $("txt").value = ""; autoGrow(); const s = $("v3slash"); if (s) s.remove(); };
     if (cmd === "refazer") { clear(); this.regen(); return true; }
+    if (cmd === "cliente") { clear(); Trainer.start(arg); return true; }
+    if (cmd === "fim") { clear(); Trainer.finish(); return true; }
     if (!arg) { toast("Escreva o pedido depois do comando. Ex.: /" + cmd + " tema ou pedido", 3500); return true; }
     clear();
     if (cmd === "pesquisa") Research.run(arg);
+    else if (cmd === "estrategia") Strategy.run(arg);
     else if (cmd === "painel") sendMessage(arg, { forceCanvas: true });
     else sendMessage(arg, { code: true });
     return true;
@@ -6469,9 +6504,54 @@ const Diag = {
 };
 
 /* ---------- resposta ao vivo (com ritmo próprio: dá para ver a escrita) ---------- */
+
+/* ---------- animação da escrita (letra por letra / palavra por palavra) ---------- */
+const WA_DUR = { maquina: 90, suave: 520, subir: 620, brilho: 1020, desfoque: 720, pop: 580 };
+const WA_NAMES = [["suave", "Suave (palavras surgem)"], ["maquina", "Máquina de escrever"], ["subir", "Subir"], ["brilho", "Brilho"], ["desfoque", "Desfoque"], ["pop", "Pulinho"], ["bloco", "Bloco (como era antes)"], ["nenhuma", "Nenhuma"]];
+const WA_SEG = (() => { try { return new Intl.Segmenter(undefined, { granularity: "grapheme" }); } catch (e) { return null; } })();
+const waMode = () => { const m = cfg("write_anim"); return WA_NAMES.some(x => x[0] === m) ? m : "suave"; };
+const waFine = () => { const m = waMode(); return m !== "bloco" && m !== "nenhuma"; };
+function waAnimate(root, st, mode, now, tickMs) {
+  const dur = WA_DUR[mode] || 500, nodes = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest("pre,.v3caret,svg,script,style") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  let n, total = 0; while ((n = w.nextNode())) { nodes.push([n, total]); total += n.data.length; }
+  if (total < st.len) { st.len = total; st.b.length = total; }
+  const fresh = total - st.len;
+  for (let i = st.len; i < total; i++) st.b[i] = now + (fresh > 0 ? ((i - st.len) / fresh) * Math.min(420, tickMs) : 0);
+  st.len = total;
+  let hot = total; while (hot > 0 && now - st.b[hot - 1] < dur) hot--;
+  nodes.forEach(([node, start]) => {
+    const end = start + node.data.length; if (end <= hot) return;
+    const cut = Math.max(0, hot - start), str = node.data, keep = str.slice(0, cut), rest = str.slice(cut), frag = document.createDocumentFragment();
+    if (keep) frag.appendChild(document.createTextNode(keep));
+    let idx = start + cut;
+    const unit = (txt, cls) => { const sp = document.createElement("span"); sp.className = "wa " + cls; sp.textContent = txt; sp.style.animationDelay = Math.round((st.b[idx] || now) - now) + "ms"; frag.appendChild(sp); };
+    if (mode === "maquina") {
+      const segs = WA_SEG ? Array.from(WA_SEG.segment(rest), x => x.segment) : Array.from(rest);
+      segs.forEach(g => { if (/^\s+$/.test(g)) frag.appendChild(document.createTextNode(g)); else unit(g, /\p{Extended_Pictographic}/u.test(g) ? "wa-maquina emo" : "wa-maquina"); idx += g.length; });
+    } else {
+      rest.split(/(\s+)/).forEach(part => { if (!part) return; if (/^\s+$/.test(part)) frag.appendChild(document.createTextNode(part)); else unit(part, "wa-" + mode + (/\p{Extended_Pictographic}/u.test(part) ? " emo" : "")); idx += part.length; });
+    }
+    node.replaceWith(frag);
+  });
+}
+function waDemo(box) {
+  const mode = waMode(); box.innerHTML = "";
+  if (mode === "nenhuma" || mode === "bloco") { box.textContent = "Olá, Wagner! Assim o Jarvis escreve a resposta pra você 🚀✨"; return; }
+  box.textContent = "Olá, Wagner! Assim o Jarvis escreve a resposta pra você 🚀✨";
+  waAnimate(box, { len: 0, b: [] }, mode, Date.now(), 1800);
+}
+const WRITE_RATES_W = { 1: 14, 2: 30, 3: 70 };
 const WRITE_RATES = { 1: 6, 2: 12, 3: 30 }, WRITE_LAG = { 1: .6, 2: .3, 3: .12 }, WRITE_DRAIN = { 1: 900, 2: 500, 3: 250 };      /* agora em BLOCOS por segundo */      /* palavras por segundo e atraso máximo (s): lenta, normal, rápida */
 function fixPartial(t) { let x = String(t); if ((x.match(/```/g) || []).length % 2) x += "\n```"; const y = x.replace(/```[\s\S]*?```/g, ""); const ob = (y.match(/\*\*/g) || []).length % 2, om = (y.match(/==/g) || []).length % 2; if (ob && om) x += y.lastIndexOf("**") > y.lastIndexOf("==") ? "**==" : "==**"; else if (ob) x += "**"; else if (om) x += "=="; return x; }
 /* divide o texto em blocos (parágrafo, título, item de lista, tabela, citação/destaque, código) e devolve onde cada bloco COMPLETO termina */
+
+function wordEnds(t, fin) {
+  t = String(t); const blocks = blockEnds(t, fin), out = []; let pv = 0;
+  const words = (a, b, last) => { const seg = t.slice(a, b); if (/^\s*(```|\|)/.test(seg)) { out.push(b); return; } const re = /\S+\s*/g; let m, got = 0; while ((m = re.exec(seg))) { const e = a + m.index + m[0].length; if (!last || fin || /\s$/.test(m[0])) { out.push(e); got++; } } if (!got && !last) out.push(b); };
+  blocks.forEach(e => { words(pv, e, false); pv = e; });
+  if (!fin && pv < t.length) { const tail = t.slice(pv); if (tail.trim() && !/^\s*(```|\|)/.test(tail)) words(pv, t.length, true); }
+  return out;
+}
 function blockEnds(t, fin) {
   const L = String(t).split("\n"), offs = []; let o = 0; L.forEach(l => { offs.push(o); o += l.length + 1; });
   const n = fin ? L.length : L.length - 1, ends = [];
@@ -6491,8 +6571,8 @@ function blockEnds(t, fin) {
 }
 const LiveMsg = {
   make() {
-    let row = null, pend = "", tm = 0, stat = null, had = false, total = 0, shown = -1, carry = 0, last = 0, finishing = false, dead = false, resolveDrain = null, deadline = 0;
-    const births = [], tokens = t => { const ends = blockEnds(t, finishing), out = []; let pv = 0; ends.forEach(e => { out.push(t.slice(pv, e)); pv = e; }); return out; };
+    let tdt = 70, ast = { len: 0, b: [] }, row = null, pend = "", tm = 0, stat = null, had = false, total = 0, shown = -1, carry = 0, last = 0, finishing = false, dead = false, resolveDrain = null, deadline = 0;
+    const births = [], tokens = t => { const ends = waFine() ? wordEnds(t, finishing) : blockEnds(t, finishing), out = []; let pv = 0; ends.forEach(e => { out.push(t.slice(pv, e)); pv = e; }); return out; };
     const ensure = () => {
       if (row) return;
       const t = $("thinkRow"); if (t) t.remove(); Think.stop();
@@ -6506,17 +6586,18 @@ const LiveMsg = {
       const now = Date.now(), els = []; Array.from(lv.children).forEach(c => { if (/^(UL|OL)$/.test(c.tagName)) Array.from(c.children).forEach(x => els.push(x)); else els.push(c); });
       while (total < els.length) births.push({ i: total++, t: now });
       while (births.length > 80) births.shift();
-      births.forEach(b => { const el = els[b.i], age = now - b.t; if (el && age < 650) { el.style.animation = "v3blk .5s cubic-bezier(.2,.7,.2,1) both"; el.style.animationDelay = (-age) + "ms"; } });
+      births.forEach(b => { const el = els[b.i], age = now - b.t; if (el && age < 650 && (!waFine() || /^(PRE|TABLE|HR|DETAILS)$/.test(el.tagName)) && waMode() !== "nenhuma") { el.style.animation = "v3blk .5s cubic-bezier(.2,.7,.2,1) both"; el.style.animationDelay = (-age) + "ms"; } });
+      if (waFine() && txt.trim()) { try { waAnimate(lv, ast, waMode(), now, Math.max(40, tdt)); } catch (e) { console.warn("[anim]", e); } }
       if (txt.trim() && !finishing) V3.caret(lv);
       if (stick) scrollEnd();
     };
     const tick = () => { try { tick0(); } catch (e) { console.warn("[escrita]", e); if (!dead) { if (finishing) { shown = 1e9; try { row && (row.querySelector(".lv").innerHTML = md(V3.liveSplit(pend).chat)); } catch (x) {} if (resolveDrain) { resolveDrain(); resolveDrain = null; } } else tm = setTimeout(tick, 80); } } };
     const tick0 = () => {
       tm = 0; if (dead) return;
-      const now = Date.now(), dt = last ? Math.min(250, now - last) : 40; last = now;
+      const now = Date.now(), dt = last ? Math.min(250, now - last) : 40; last = now; tdt = dt;
       const sp = V3.liveSplit(pend), toks = tokens(sp.chat), backlog = toks.length - Math.max(0, shown);
       if (shown < 0) { if (!sp.chat.trim()) { if (sp.canvas) had = had; if (!finishing) tm = setTimeout(tick, 40); else if (resolveDrain) { resolveDrain(); resolveDrain = null; } return; } shown = 0; }
-      const lvl = cfg("write_speed"), rate = WRITE_RATES[lvl] || 160, lag = WRITE_LAG[lvl] || .3;                /* o texto nunca fica mais que "lag" segundos atrás do que já chegou */
+      const lvl = cfg("write_speed"), rate = (waFine() ? WRITE_RATES_W : WRITE_RATES)[lvl] || 160, lag = WRITE_LAG[lvl] || .3;                /* o texto nunca fica mais que "lag" segundos atrás do que já chegou */
       let speed = Math.max(rate, backlog / lag);
       if (finishing) speed = Math.max(rate, backlog / (Math.max(150, deadline - now) / 1000));              /* terminou: esvazia de forma linear até o prazo (sem cauda lenta) */
       carry += speed * dt / 1000;
@@ -6528,7 +6609,7 @@ const LiveMsg = {
     return {
       update(raw) { pend = raw; Diag.mark("first"); Canvas.live(raw); if (!tm && !dead) tm = setTimeout(tick, 0); },
       /* espera a escrita alcançar o texto recebido (no máximo ~5 s depois que a resposta terminou) */
-      drain(signal) { return new Promise(res => { if (dead || !V3.liveSplit(pend).chat.trim()) return res(); const rem = tokens(V3.liveSplit(pend).chat).length - Math.max(0, shown); deadline = Date.now() + Math.min(WRITE_DRAIN[cfg("write_speed")] || 300, Math.max(500, rem / (WRITE_RATES[cfg("write_speed")] || 160) * 1000)); finishing = true; resolveDrain = res; setTimeout(() => { if (resolveDrain === res) { resolveDrain(); resolveDrain = null; } }, Math.max(1500, (deadline - Date.now()) + 1800)); if (signal) signal.addEventListener("abort", () => { if (resolveDrain) { resolveDrain(); resolveDrain = null; } }, { once: true }); clearTimeout(tm); tm = setTimeout(tick, 0); }); },
+      drain(signal) { return new Promise(res => { if (dead || !V3.liveSplit(pend).chat.trim()) return res(); const rem = tokens(V3.liveSplit(pend).chat).length - Math.max(0, shown); deadline = Date.now() + Math.min(WRITE_DRAIN[cfg("write_speed")] || 300, Math.max(500, rem / ((waFine() ? WRITE_RATES_W : WRITE_RATES)[cfg("write_speed")] || 160) * 1000)); finishing = true; resolveDrain = res; setTimeout(() => { if (resolveDrain === res) { resolveDrain(); resolveDrain = null; } }, Math.max(1500, (deadline - Date.now()) + 1800)); if (signal) signal.addEventListener("abort", () => { if (resolveDrain) { resolveDrain(); resolveDrain = null; } }, { once: true }); clearTimeout(tm); tm = setTimeout(tick, 0); }); },
       active() { return !!row; }, had() { return had; },
       status(t) { if (!row) return; if (!stat) { stat = document.createElement("span"); stat.className = "v3stat"; row.querySelector(".bub").appendChild(stat); row.querySelectorAll(".v3caret").forEach(c => c.remove()); } stat.textContent = t; },
       dispose() { dead = true; clearTimeout(tm); tm = 0; if (resolveDrain) { resolveDrain(); resolveDrain = null; } if (row) { row.remove(); row = null; } Canvas.liveEnd(); }
@@ -10758,13 +10839,26 @@ const TPLS = {"nf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABP4AAAZACAYAA
     };
     r.readAsDataURL(file);
   }
+
+  var SEL_ST = "width:100%;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.06);color:inherit;border:1px solid var(--line);font-size:16px";
+  function trainCard() {
+    return '<div class="mc"><h3>🎭 Treino: cliente chato</h3><small>O Jarvis vira um cliente difícil da ZENON e você tenta vender. No fim ele dá nota e mostra onde você cedeu fácil demais.</small>' +
+      '<div style="display:grid;gap:8px;margin:10px 0"><select id="muTrSc" style="' + SEL_ST + '"><option value="">Situação: surpresa</option><option value="desconto">Quer desconto</option><option value="frete">Reclama do frete</option><option value="troca">Quer trocar peça usada</option><option value="sumiu">Pergunta e some</option><option value="influencer">Quer peça de graça</option><option value="atraso">Pedido atrasou</option></select>' +
+      '<select id="muTrLv" style="' + SEL_ST + '"><option value="facil">Nível: fácil</option><option value="medio">Médio</option><option value="dificil" selected>Difícil</option><option value="impossivel">Impossível</option></select></div>' +
+      '<button class="mb" data-act="trstart">Começar treino</button><small style="display:block;margin-top:6px">No chat, digite /fim quando quiser a nota.</small></div>';
+  }
+  function labCard() {
+    return '<div class="mc"><h3>🧠 Laboratório de estratégias</h3><small>Ideias que quase ninguém pensaria, derrubadas e testadas até sobrarem as que têm chance de dar certo, cada uma com um teste de 7 dias para provar.</small>' +
+      '<textarea id="muLabTxt" rows="3" placeholder="Ex.: quero vender 50 camisetas na próxima semana gastando pouco" style="' + SEL_ST + ';margin:10px 0;resize:vertical"></textarea>' +
+      '<button class="mb" data-act="labgo">Gerar estratégias</button><small style="display:block;margin-top:6px">Leva uns 1 a 2 minutos, porque ele pensa de verdade. Também funciona no chat com /estrategia.</small></div>';
+  }
   function h24Card() { return "<div class=\"mc\"><h3>⏰ Trabalhar 24h (mesmo com o app fechado)</h3><small>O Jarvis fecha quando você sai do Safari. Para ele continuar, um robozinho grátis do Google (Apps Script) roda no seu lugar: a cada hora olha as mensagens novas do Instagram e manda no seu e-mail com resposta sugerida, e todo dia às 8h manda um resumo.</small><ol style=\"padding-left:18px;margin:8px 0;line-height:1.5\"><li>Toque em <b>Copiar código</b>.</li><li>Abra <b>script.google.com</b> e toque em <b>Novo projeto</b>. Apague o que tiver e cole o código.</li><li>No começo do código, troque <b>COLE_AQUI_A_CHAVE_DO_GEMINI</b> pela sua chave do Gemini (a mesma dos Ajustes). Se já conectou o Instagram, cole o token entre as aspas de <b>IG_TOKEN</b>.</li><li>No topo, escolha a função <b>instalar</b> e toque em <b>Executar</b>. Autorize quando o Google pedir (Avançado, depois Acessar).</li><li>Pronto! Para desligar, execute a função <b>desligar</b>.</li></ol><button class=\"mb\" data-act=\"cp24\">📋 Copiar código</button><div id=\"mu24\" style=\"margin-top:6px;font-size:13px\"></div><small>Por segurança, ele só sugere respostas por e-mail. Quem responde no Instagram é você.</small><div style=\"margin-top:8px\"><b>Parou de funcionar?</b><br><small>O token do Instagram vence (o curto dura umas 2h, o estendido uns 60 dias). Agora o robô lembra de todas as mensagens que ele não conseguiu ver e te manda um e-mail dizendo o motivo, em vez de ficar calado. Para usar essa versão, toque em Copiar código, cole no lugar do código antigo no Google Script, coloque a chave de novo e execute <b>instalar</b> outra vez. Para testar na hora, execute <b>testar</b>.</small></div></div>"; }
   function copy24() {
     var o = $("mu24"), ok = function () { if (o) o.textContent = "✅ Código copiado! Agora cole no Google Script."; }, fb = function () { var a = D.createElement("textarea"); a.value = S24; D.body.appendChild(a); a.select(); try { D.execCommand("copy"); ok(); } catch (e) { if (o) o.textContent = "Não consegui copiar."; } a.remove(); };
     try { navigator.clipboard.writeText(S24).then(ok, fb); } catch (e) { fb(); }
   }
   function render() {
-    var h = heroCard() + iconCard() + h24Card() + masterCard() + '<div class="mc"><h3>🎭 Personalizar o agente</h3><small>Nome, avatar e tom valem para todas as respostas.</small><input id="muName" placeholder="Nome (ex: Jolly)" value="' + esc(g("name", "")) + '"><input id="muAv" placeholder="Avatar (emoji)" maxlength="4" value="' + esc(g("av", "")) + '"><input id="muTone" placeholder="Tom/personalidade (ex: direto e bem-humorado)" value="' + esc(g("tone", "")) + '"><button class="mb" id="muSave" style="margin-top:8px">Salvar</button></div>';
+    var h = heroCard() + labCard() + trainCard() + iconCard() + h24Card() + masterCard() + '<div class="mc"><h3>🎭 Personalizar o agente</h3><small>Nome, avatar e tom valem para todas as respostas.</small><input id="muName" placeholder="Nome (ex: Jolly)" value="' + esc(g("name", "")) + '"><input id="muAv" placeholder="Avatar (emoji)" maxlength="4" value="' + esc(g("av", "")) + '"><input id="muTone" placeholder="Tom/personalidade (ex: direto e bem-humorado)" value="' + esc(g("tone", "")) + '"><button class="mb" id="muSave" style="margin-top:8px">Salvar</button></div>';
     h += '<div class="mc"><h3>👁️ Vigias (preço, vaga, ingresso, mesa)</h3><small>Checam na web em intervalos enquanto o Jarvis estiver aberto e avisam quando algo mudar.</small><input id="muWhat" placeholder="O que vigiar? (ex: preço do iPhone 15 na Magalu abaixo de R$3.500)"><select id="muEvery"><option value="15">A cada 15 min</option><option value="60" selected>A cada 1 hora</option><option value="360">A cada 6 horas</option></select><button class="mb" id="muAdd" style="margin-top:8px">+ Adicionar vigia</button><div id="muWL" style="margin-top:8px">' +
       watches().map(function (w) { return '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span style="flex:1">' + esc(w.what) + '<br><small>' + (w.last ? esc(w.last.slice(0, 90)) : "aguardando 1ª checagem") + '</small></span><button class="mb" data-wt="' + w.id + '">' + (w.on ? "⏸" : "▶") + '</button><button class="mb" data-wd="' + w.id + '">🗑</button></div>'; }).join("") + '</div></div>';
     var rt = J("routine", { time: "08:00", prompt: "Resuma as principais notícias do meu setor e dê 3 ideias de conteúdo.", on: false });
@@ -10789,6 +10883,8 @@ const TPLS = {"nf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABP4AAAZACAYAA
       if (a("data-sc")) { var p = a("data-sc").split(":"); var it = SC[+p[0]][1][+p[1]]; close(); var inp = $("txt"); if (inp) { inp.value = it[1]; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.focus(); } return; }
       if (a("data-act") === "sr") { try { LS.set("search_off", "{}"); LS.set("web_search", "1"); } catch (e) {} if (W.toast) W.toast("✅ Pesquisa reativada", 2500); render(); return; }
       if (a("data-act") === "st") { var o = $("muSrOut"); o.textContent = "Pesquisando…"; W.callAI([{ role: "user", content: "Pesquise na web agora: qual a cotação do dólar hoje em reais? Cite a fonte e o horário." }], "", { deep: false }).then(function (r) { var t = typeof r === "string" ? r : (r && (r.text || r.reply)) || JSON.stringify(r); o.textContent = "✅ " + t.slice(0, 400); }).catch(function (er) { o.textContent = "❌ " + (er && er.message || er) + " — confira a chave do Gemini, o modelo e o limite (cota) da sua conta."; }); return; }
+      if (a("data-act") === "trstart") { var _sc = $("muTrSc"), _lv = $("muTrLv"); try { showView("vChat"); } catch (e) {} Trainer.start(((_sc && _sc.value) || "") + " " + ((_lv && _lv.value) || "dificil")); return; }
+      if (a("data-act") === "labgo") { var _tx = $("muLabTxt"), _v = ((_tx && _tx.value) || "").trim(); if (!_v) { if (W.toast) W.toast("Escreva o que você quer conseguir", 2500); return; } try { showView("vChat"); } catch (e) {} Strategy.run(_v); return; }
       if (a("data-act") === "icpick") { var _g = $("muIcFile"); if (_g) _g.click(); return; }
       if (a("data-act") === "icdel") { try { localStorage.removeItem(ICK); } catch (e) {} applyIcon(""); render(); return; }
       if (a("data-act") === "cp24") { copy24(); return; }
@@ -10809,6 +10905,153 @@ const TPLS = {"nf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABP4AAAZACAYAA
   wire(); D.addEventListener("DOMContentLoaded", wire);
   new MutationObserver(function () { if (!$("museSet")) inject(); }).observe(D.body, { childList: true, subtree: true });
   build(); inject();
+})();
+</script>
+<script>
+/* iPhone: quando o teclado abre, a tela ajusta à área visível e não sobe sozinha */
+(function(){
+  var vv=window.visualViewport; if(!vv) return;
+  function fit(){
+    var app=document.getElementById("app"); if(!app) return;
+    var kb=(window.innerHeight-vv.height)>80;
+    app.style.height=kb?(vv.height+"px"):"";
+    if(kb&&(window.scrollY||vv.offsetTop)){ try{window.scrollTo(0,0);}catch(e){} }
+  }
+  vv.addEventListener("resize",fit); vv.addEventListener("scroll",fit);
+  window.addEventListener("scroll",function(){ if(document.activeElement&&document.activeElement.id==="txt"&&window.scrollY){ try{window.scrollTo(0,0);}catch(e){} } },{passive:true});
+})();
+</script>
+<script>
+/* Ajustes > Escrita > Animação da escrita */
+(function(){
+  try{
+    var sel=document.getElementById("wAnimS"), dm=document.getElementById("wAnimDemo"); if(!sel||!dm) return;
+    WA_NAMES.forEach(function(x){ var o=document.createElement("option"); o.value=x[0]; o.textContent=x[1]; sel.appendChild(o); });
+    sel.value=waMode();
+    sel.onchange=function(){ LS.set("write_anim",sel.value); waDemo(dm); };
+    dm.onclick=function(){ waDemo(dm); };
+    waDemo(dm);
+    var tb=document.querySelector('#snav button[data-c="escrita"]'); if(tb) tb.addEventListener("click",function(){ setTimeout(function(){ waDemo(dm); },200); });
+  }catch(e){ console.warn("[anim-ajustes]",e); }
+})();
+</script>
+<script>
+/* ===== Treino "cliente chato" + Laboratório de estratégias ===== */
+(function () {
+  var SC = {
+    desconto: "Você quer comprar UMA peça, mas só se ganhar uns 30% de desconto. Diz que viu mais barato em outro lugar (invente onde), que é cliente novo e que vai indicar pros amigos.",
+    frete: "Você gostou da peça, mas acha o frete um absurdo. Compara com o frete de lojas grandes, ameaça desistir na hora de pagar e pede frete grátis.",
+    troca: "Você comprou uma peça há uns 20 dias, usou e lavou, e agora quer trocar ou devolver dizendo que veio com defeito ou não serviu. Está meio irritado e acha que a loja é obrigada a aceitar.",
+    sumiu: "Você mostra interesse, pergunta de tamanho, prazo e tecido, mas é indeciso: responde 'vou ver e te falo', 'tá meio caro agora', compara com outras lojas e tende a sumir se o vendedor não criar um motivo real para decidir hoje.",
+    influencer: "Você se diz influenciador, mas tem pouquíssimos seguidores. Pede peças de graça em troca de divulgação, com tom de quem está fazendo um favor.",
+    atraso: "Seu pedido atrasou. Você está bravo, ameaça postar a reclamação nos stories e no Reclame Aqui e exige reembolso imediato."
+  };
+  var SCN = { desconto: "quer desconto", frete: "reclama do frete", troca: "quer trocar peça usada", sumiu: "pergunta e some", influencer: "quer peça de graça", atraso: "pedido atrasou" };
+  var LV = {
+    facil: "Nível FÁCIL: você reclama, mas é razoável. Se o vendedor for educado e explicar bem, você cede em 2 ou 3 trocas de mensagem.",
+    medio: "Nível MÉDIO: você insiste e só cede se o vendedor responder bem ao seu argumento principal. Cede em 4 ou 5 trocas.",
+    dificil: "Nível DIFÍCIL: você usa táticas (comparação de preço, urgência falsa, ameaça de desistir, 'só se fizer hoje'). Se o vendedor ceder fácil, você pede MAIS. Só fecha se o vendedor for firme e esperto.",
+    impossivel: "Nível IMPOSSÍVEL: você é teimoso, desconfiado e imprevisível; muda de assunto, contradiz, testa a paciência. Só fecha se o vendedor fizer algo realmente esperto (reformular valor, oferecer alternativa, criar motivo legítimo), e mesmo assim resiste um pouco."
+  };
+  var LVN = { facil: "fácil", medio: "médio", dificil: "difícil", impossivel: "impossível" };
+  function roleSys(T) {
+    return "MODO TREINO. Você NÃO é um assistente agora: você é um CLIENTE de verdade da ZENON (marca brasileira de roupas, vende por Instagram e Shopee) conversando com o vendedor, que é o usuário.\nSITUAÇÃO: " + SC[T.sc] + "\n" + LV[T.lv] + "\n" +
+      "REGRAS: fale SÓ como o cliente, em português do Brasil informal, de 1 a 3 frases, como num WhatsApp (sem listas, sem títulos, sem markdown, no máximo 1 emoji de vez em quando). Nunca ajude o vendedor, nunca explique o treino, nunca revele que é uma simulação, nunca saia do personagem. Reaja de verdade ao que ele diz: se ele ceder fácil, peça mais; se for educado e esperto, amoleça aos poucos; se for rude ou enrolar, endureça. Invente detalhes plausíveis (nome, cidade, o que viu na concorrência) e mantenha a coerência. Não invente regras da ZENON: se o vendedor afirmar uma regra, trate como verdade. Quando decidir comprar, ou desistir e ir embora, diga isso de forma natural e termine a fala com uma linha em itálico: _(fim do treino: toque em Encerrar para ver sua nota)_.";
+  }
+  function gradeSys(T) {
+    return "MODO AVALIAÇÃO. O treino acabou. Saia do personagem e avalie o VENDEDOR (o usuário) pela conversa acima. Cenário treinado: " + SCN[T.sc] + ", nível " + LVN[T.lv] + ". Seja franco e útil, sem enrolar, em português do Brasil. Formato: \"## Nota: X/10\" com uma frase explicando; **O que você fez bem** (2 ou 3 pontos citando trechos); **Onde você escorregou** (2 ou 3 pontos, citando a fala e o efeito dela); **Como eu teria respondido** (reescreva as 2 falas mais fracas, prontas para copiar); **Regra de ouro para a próxima** (uma frase). Se o vendedor cedeu desconto ou algo de graça cedo demais, diga isso com clareza e quanto custaria numa venda real. Se a conversa foi curta demais para avaliar, diga isso e avalie só o que deu.";
+  }
+  window.trainerOn = function () { try { var T = App.trainer; return !!(T && T.on && T.chat === Chats.id); } catch (e) { return false; } };
+  try {
+    var _bs = buildSystem;
+    buildSystem = function () { try { var T = App.trainer; if (T && T.on && T.chat === Chats.id) return T.grading ? gradeSys(T) : roleSys(T); } catch (e) {} return _bs.apply(this, arguments); };
+  } catch (e) {}
+  var st = document.createElement("style");
+  st.textContent = "#trainbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;margin:0 0 8px;border:1px solid rgba(245,158,11,.55);border-radius:12px;background:rgba(245,158,11,.12);font-size:13px}#trainbar button{border:1px solid rgba(245,158,11,.6);background:transparent;color:inherit;border-radius:999px;padding:6px 12px;font-size:13px}";
+  document.head.appendChild(st);
+  function bar(on) {
+    var b = document.getElementById("trainbar");
+    if (!on) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("div"); b.id = "trainbar"; b.innerHTML = '<span>🎭 Treino: <b></b></span><button type="button">Encerrar e ver nota</button>'; var c = $("composer"); c.insertBefore(b, c.firstChild); b.querySelector("button").onclick = function () { Trainer.finish(); }; }
+    var T = App.trainer; if (T) b.querySelector("b").textContent = SCN[T.sc] + " · " + LVN[T.lv];
+  }
+  setInterval(function () { try { var T = App.trainer; if (T && T.on && T.chat !== Chats.id) { T.on = false; App.trainer = null; bar(false); } } catch (e) {} }, 1500);
+
+  window.Trainer = {
+    async start(arg) {
+      if (App.sending) return;
+      if (App.trainer && App.trainer.on) { toast("Já tem um treino rodando. Toque em Encerrar para ver sua nota.", 3500); return; }
+      var a = norm(arg || ""), sc = "", lv = "";
+      Object.keys(SC).forEach(function (k) { if (a.indexOf(k) >= 0) sc = k; });
+      Object.keys(LV).forEach(function (k) { if (a.indexOf(k) >= 0) lv = k; });
+      if (!sc) { var ks = Object.keys(SC); sc = ks[Math.floor(Math.random() * ks.length)]; }
+      if (!lv) lv = "dificil";
+      var T = App.trainer = { on: true, sc: sc, lv: lv, chat: Chats.id, grading: false };
+      var uText = "🎭 Treino: cliente chato — " + SCN[sc] + " (" + LVN[lv] + ")", uEntry = { role: "user", content: uText };
+      Chats.log.push(uEntry); pushMsg("user", uText); Chats.persist();
+      App.sending = true; var ctl = App.abort = new AbortController(); updateComposerButtons(); try { setThinking(true); } catch (e) {}
+      try {
+        var raw = String(await callAI([{ role: "user", content: "(O treino começou. Faça sua primeira fala como o cliente, puxando o assunto da situação.)" }], roleSys(T), { search: false, fast: true, maxTokens: 260, temp: 1, signal: ctl.signal }) || "").trim();
+        if (!raw) throw new Error("vazio");
+        Chats.log.push({ role: "assistant", content: raw }); Chats.persist(); pushMsg("assistant", raw); bar(true);
+      } catch (e) {
+        var i = Chats.log.indexOf(uEntry); if (i >= 0) Chats.log.splice(i, 1); Chats.persist();
+        var us = [].slice.call(document.querySelectorAll("#msgs .m.u")); if (us.length) us[us.length - 1].remove();
+        T.on = false; App.trainer = null; bar(false);
+        if (!(e && e.code === "aborted")) pushMsg("assistant", aiErr(e), { error: true });
+      } finally { try { setThinking(false); } catch (e) {} App.sending = false; App.abort = null; updateComposerButtons(); }
+    },
+    finish() {
+      var T = App.trainer;
+      if (!T || !T.on) { toast("Nenhum treino rodando. Comece com /cliente.", 3000); return; }
+      if (App.sending) return;
+      if (T.chat !== Chats.id) { T.on = false; App.trainer = null; bar(false); return; }
+      T.grading = true;
+      Promise.resolve(sendMessage("Encerrar o treino e me dar a nota.", {})).catch(function () {}).then(function () { T.on = false; T.grading = false; App.trainer = null; bar(false); });
+    }
+  };
+
+  function brandText() {
+    try {
+      var b = V2.Briefing.load(), out = [];
+      (V2.FIELDS || []).forEach(function (f) { if (b[f[0]] && String(b[f[0]]).trim()) out.push("- " + String(f[1]).replace(/^[^A-Za-zÀ-ú]+/, "") + ": " + String(b[f[0]]).trim().slice(0, 700)); });
+      return out.join("\n");
+    } catch (e) { return ""; }
+  }
+  window.Strategy = {
+    async run(topic) {
+      if (App.sending) return;
+      if (window.trainerOn()) { toast("Termine o treino antes (/fim).", 3000); return; }
+      App.sending = true; App._t0 = Date.now(); var ctl = App.abort = new AbortController(); updateComposerButtons();
+      var uEntry = { role: "user", content: "/estrategia " + topic }; Chats.log.push(uEntry); pushMsg("user", uEntry.content); Chats.persist();
+      var row = document.createElement("div"); row.className = "m a";
+      row.innerHTML = '<div class="av"></div><div class="bub"><div>Vou pensar nisso a fundo, em etapas. Dá para acompanhar:</div><div class="v3prog"></div></div>';
+      $("msgs").appendChild(row); scrollEnd();
+      var box = row.querySelector(".v3prog");
+      var add = function (t) { var el = document.createElement("div"); el.className = "st wait"; el.innerHTML = '<span class="dot"></span><div><span class="tt"></span><small></small></div>'; el.querySelector(".tt").textContent = t; box.appendChild(el); return { el: el, t0: 0 }; };
+      var set = function (x, c, note) { x.el.className = "st " + c; if (c === "run") x.t0 = Date.now(); x.el.querySelector("small").textContent = note || ""; };
+      var done = function (x, ok, note) { set(x, ok ? "done" : "fail", (x.t0 ? Math.round((Date.now() - x.t0) / 1000) + " s" : "") + (note ? " · " + note : "")); };
+      var brand = brandText(), ctxTxt = brand ? "BRIEFING DA MARCA (use os números reais):\n" + brand : "BRIEFING DA MARCA: vazio. Assuma uma marca pequena brasileira de roupas, vendendo por Instagram e Shopee, com orçamento baixo, e deixe as suposições explícitas.";
+      try {
+        var s1 = add("Gerando 24 ideias sem filtro"), s2 = add("Derrubando as fracas e testando as finalistas"), s3 = add("Montando o plano de 7 dias");
+        set(s1, "run");
+        var ideas = String(await callAI([{ role: "user", content: ctxTxt + "\n\nOBJETIVO DO USUÁRIO: " + topic + "\n\nGere 24 ideias numeradas, uma linha cada (máximo 30 palavras), todas específicas para essa marca e esse objetivo. Distribua assim: 4 por INVERSÃO (fazer o oposto do que o nicho faz), 4 emprestadas de OUTRA indústria (jogos, música, restaurantes, esportes, luxo, política, religião), 4 por RESTRIÇÃO extrema (só 1 unidade, só 24h, só 10 pessoas, só por indicação), 4 por PSICOLOGIA real (escassez verdadeira, pertencimento, ritual, status, aversão à perda, curiosidade), 4 em que o CLIENTE vira criador, vendedor ou dono, 4 em que o PRODUTO vira mídia ou o conteúdo vira produto. PROIBIDO: postar mais, fazer promoção, sorteio, parceria com influencer, enquete, bastidores, 'conte sua história', trend do momento. Responda só com a lista." }], "Você é um laboratório de ideias com 5 mentes ao mesmo tempo: um growth hacker de startup, um economista comportamental, um dono de restaurante, um criador de jogos e um comediante. Seu único trabalho agora é DIVERGIR: muitas ideias estranhas, específicas e executáveis. Sem filtro e sem explicação.", { search: false, think: true, temp: 1.2, signal: ctl.signal }) || "");
+        done(s1, true); if (ctl.signal.aborted) throw Object.assign(new Error("interrompido"), { code: "aborted" });
+        set(s2, "run");
+        var crit = String(await callAI([{ role: "user", content: ctxTxt + "\n\nOBJETIVO: " + topic + "\n\nIDEIAS CANDIDATAS:\n" + ideas + "\n\nFaça em silêncio e entregue só o resultado: (1) ELIMINE toda ideia que uma agência, uma IA ou um concorrente sugeriria de primeira, que exija mais dinheiro, equipe ou tempo do que o contexto permite, ou que dependa de sorte (viralizar). (2) Das que sobraram, dê nota de 0 a 10 em originalidade, custo baixo, velocidade (resultado em 7 dias), probabilidade de dar certo e risco. (3) Escolha as 4 FINALISTAS com melhor soma e mais 1 APOSTA OUSADA separada. Para cada uma escreva em 5 linhas: a sacada; o mecanismo (por que as pessoas reagem, em termos de comportamento ou de mercado); custo estimado em R$ e esforço; a métrica que prova que funcionou em 7 dias, o número mínimo de sucesso e o número que manda parar; o que pode dar errado. Use os números reais do briefing quando existirem; estimativas devem vir marcadas como estimativa. No fim, liste em uma linha as ideias descartadas e por quê (máximo 6)." }], "Você é um cético implacável, mistura de investidor com dono de pequena marca que já perdeu dinheiro. Só aprova o que passa em TODOS os testes e nunca inventa dados de mercado.", { search: false, deep: true, temp: 0.4, signal: ctl.signal }) || "");
+        done(s2, true); if (ctl.signal.aborted) throw Object.assign(new Error("interrompido"), { code: "aborted" });
+        set(s3, "run");
+        var ctx = V2UI.ctxFrom([{ role: "user", content: "ZENON " + topic }]);
+        var final = String(await callAI([{ role: "user", content: "OBJETIVO: " + topic + "\n\n" + ctxTxt + "\n\nANÁLISE DO CÉTICO (finalistas e testes):\n" + crit + "\n\nEscreva a resposta final para o usuário em Markdown, no tom do Jarvis, direta e sem enrolação. Estrutura: uma frase de abertura com o diagnóstico do que realmente trava o objetivo; depois as 4 estratégias finalistas e a aposta ousada, cada uma com: título com emoji e a sacada em uma frase; **Por que quase ninguém pensaria nisso** (1 frase); **Como executar** (passos numerados; o primeiro é para hoje, com texto, legenda ou mensagem pronta para copiar quando ajudar); **Por que funciona** (o mecanismo); **🧪 Teste de 7 dias** (custo em R$, métrica, o número que define sucesso e o número que manda parar). Feche com **Ordem recomendada** (o que fazer primeiro e por quê), a **melhor combinação de duas** e **O que descartei** (uma linha). Seja honesto: ninguém garante resultado, o teste de 7 dias é a garantia. Não invente números de mercado; marque estimativas." + (brand ? "" : " Diga em uma frase que as contas usaram suposições e que preencher o briefing da marca (aba Memória) melhora as ideias.") }], buildSystem({ ctx: ctx, noWeb: true }), { search: false, think: true, temp: 0.7, signal: ctl.signal }) || "").trim();
+        done(s3, true);
+        if (!final) throw new Error("vazio");
+        row.remove(); Chats.log.push({ role: "assistant", content: final }); Chats.persist(); pushMsg("assistant", final);
+      } catch (e) {
+        if (e && e.code === "aborted") { row.remove(); var t = "Interrompi o laboratório de estratégias."; Chats.log.push({ role: "assistant", content: t }); Chats.persist(); pushMsg("assistant", t); }
+        else { var i = Chats.log.indexOf(uEntry); if (i >= 0) Chats.log.splice(i, 1); Chats.persist(); row.remove(); var us = [].slice.call(document.querySelectorAll("#msgs .m.u")); if (us.length) us[us.length - 1].remove(); $("txt").value = "/estrategia " + topic; autoGrow(); pushMsg("assistant", aiErr(e), { error: true }); }
+      } finally { App.sending = false; App.abort = null; updateComposerButtons(); }
+    }
+  };
 })();
 </script>
 </body>
