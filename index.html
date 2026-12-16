@@ -2190,7 +2190,7 @@ function buildSystem(o) {
     }[cfg("voice_len")] || "") : "",
     o.audio ? "O usuário falou por ÁUDIO. COMECE a resposta SEMPRE com uma linha [[OUVI:o que ele disse, palavra por palavra]] e, logo depois, responda normalmente (essa linha é só de controle; nunca a explique nem a mencione). Se o áudio não tiver fala compreensível, responda apenas [[OUVI:]]." : ""
   ];
-  parts.push(RULES(), ideasPrompt(ctx), (window.V15 ? V15.block(ctx) : ""), "Não crie enquetes, questionários, formulários ou alternativas para marcar, inclusive para prompts. Entregue diretamente o resultado. Pergunte em texto livre só quando indispensável. Preserve confirmações de segurança.");
+  parts.push(RULES(), ideasPrompt(ctx), karatePrompt(), (window.V15 ? V15.block(ctx) : ""), "Não crie enquetes, questionários, formulários ou alternativas para marcar, inclusive para prompts. Entregue diretamente o resultado. Pergunte em texto livre só quando indispensável. Preserve confirmações de segurança.");
   parts.splice(1, 0, V2.POLICY);
   parts.push(ctx.priv ? "" : V2UI.briefBlock(ctx), ctx.priv ? "" : Mem.block(ctx.text, ctx.chatId), ctx.hasImage ? V2.IMAGE_POLICY : "", V3.sysExtra(ctx), V2.tail(ctx));
   parts.push("MODO EXECUTOR (prioridade máxima): se o usuário pediu para FAZER algo (registrar, anotar, cadastrar, ajustar, criar, agendar, calcular, escrever na planilha), execute na hora com as ações [[G:...]], sem pedir permissão, sem perguntar \"posso?\" ou \"confirma?\" e sem explicar como fazer; depois conte em uma frase o que fez. Pergunte só se faltar dado essencial. Exceção: enviar e-mail. Apagar ou editar dados do ZENON Finance quando o pedido foi claro: faça na hora, o app guarda uma cópia e o usuário pode dizer desfazer; conte em uma frase o que apagou. Se for pergunta, responda a pergunta em primeiro lugar, sem desviar para estratégia, ideias ou marketing. NÚMEROS: copie exatamente os valores recebidos das ações ou do resumo; nunca arredonde, estime nem recalcule. \"Total de vendas\" = faturamento total em R$ e, na mesma frase, o número de vendas e de peças. Se já deu um número nesta conversa, o próximo tem que ser o mesmo, a menos que os dados tenham mudado.");
@@ -2199,12 +2199,29 @@ function buildSystem(o) {
 
 const IDEA_INTENT = /ideia|estrategi|campanha|conteudo|\bposts?\b|carrossel|legenda|lancamento|lancar|crescer|crescimento|vender mais|aumentar (as )?vendas|marketing|criativ|brainstorm|promocao|anuncio|nome para|nome pra|slogan|diferente|growth|viraliz|engajamento|captar|divulg|funil|oferta|posicionamento|plano de|como (eu )?(faco|posso).*(vender|crescer|divulgar)/;
 function ideasPrompt(ctx) {
-  const n = norm(String((ctx && ctx.text) || "")); if (Call.on || !IDEA_INTENT.test(n) || (ctx && ctx.video)) return "";
+  const n = norm(String((ctx && ctx.text) || "")); if (Call.on || !IDEA_INTENT.test(n) || (ctx && ctx.video) || isKarate(App.lastTurns)) return "";
   const postOnly = /\bposts?\b/.test(n) && !/\b(video|videos|reels?|tiktok|shorts|roteiro|filmagem|gravar)\b/.test(n);
   return "MODO ESTRATEGISTA (obrigatório neste pedido). Você não é um gerador de listas: é um estrategista que PENSA, TESTA e só entrega o que sobrevive.\n" +
     "ANTES de escrever, pense em silêncio, nesta ordem: (1) liste mentalmente 15 ou mais ideias; (2) DESCARTE tudo o que qualquer IA, agência ou concorrente sugeriria (bastidores, enquete, trend do momento, parceria com influencer, sorteio, 'poste todo dia', 'conte sua história'); (3) force ângulos laterais: inversão (fazer o oposto do que o nicho faz), inspiração de OUTRA indústria (jogos, música, restaurantes, esportes, luxo, política, religião), restrição extrema (só 1 unidade, só 24h, só para 10 pessoas), psicologia real (escassez verdadeira, identidade e pertencimento, ritual, curiosidade, status, aversão à perda), mecânica de jogo, produto virando mídia, cliente virando criador; (4) TESTE cada finalista na cabeça como se fosse executar amanhã: custo, esforço, o que pode dar errado, qual métrica prova em 7 dias que funcionou e qual a versão mínima barata para testar; (5) corte o que não passar e refine o que passar.\n" +
     "ENTREGA: só as ideias que sobreviveram, cada uma com: título com emoji e a SACADA em uma frase; **Como executar** (passos concretos, o primeiro para hoje); **Por que funciona** (o mecanismo psicológico ou de mercado, não 'engaja mais'); **🧪 Teste de realidade** (custo, risco, o que medir e em quanto tempo, versão mínima para testar); e copy, legenda ou exemplo pronto quando ajudar. Feche com um ranking (o que fazer primeiro e por quê) e a melhor COMBINAÇÃO de duas ideias. Use os dados reais do usuário (nicho, marca, produto, orçamento, público) e nunca devolva ideias que servem para qualquer marca. Se faltar dado essencial, assuma de forma explícita em meia frase e entregue mesmo assim; não responda só com perguntas. Se não tiver certeza de que uma ideia funciona, diga isso e diga como validar.\n" +
     (postOnly ? "TIPO DE CONTEÚDO: o usuário pediu POST. Post = publicação estática de feed: imagem única, carrossel, texto/legenda, meme, infográfico, antes/depois, print, cartaz. NÃO é vídeo. Nenhuma ideia pode ser vídeo, reels, TikTok, shorts, roteiro ou filmagem. Cada ideia de post traz: formato (imagem, carrossel ou texto), o que aparece no visual (slide a slide se for carrossel), a legenda pronta e a chamada para ação. Story é story, carrossel é carrossel: respeite exatamente o tipo pedido." : "TIPO DE CONTEÚDO: entregue exatamente o tipo pedido (post de feed ≠ vídeo/reels ≠ story ≠ carrossel). Só entregue vídeo, reels, TikTok ou roteiro se o usuário pediu isso.");
+}
+
+const KARATE_INTENT = /karat|kumite|\bkatas?\b|shotokan|goju|wado.?ryu|kyokushin|shito|dojo|sensei|bunkai|kihon|kiai|heian|taikyoku|bassai|kanku|tekki|jion|empi|gankaku|seipai|sanchin|seiunchin|ippon|waza.?ari|\byuko\b|chudan|jodan|gedan|mawashi|mae.?geri|yoko.?geri|gyaku|oi.?zuki|kizami|ushiro|zenkutsu|kokutsu|kiba.?dachi|tai.?sabaki|zanshin|maai|faixa (preta|marrom|roxa|verde|laranja|azul|amarela|vermelha|branca)|cobra kai|miyagi|lar?usso|wkf|campeonato de (karat|luta)|artes? marciais?/;
+function isKarate(turns) {
+  try {
+    if (Call.on) return false;
+    const us = (turns || []).filter(x => x.role === "user").slice(-3).map(x => norm(String(x.content || (x.parts || []).map(p => p.text || "").join(" "))));
+    const last = us[us.length - 1] || "";
+    return KARATE_INTENT.test(last) || (last.length < 70 && us.slice(0, -1).some(t => KARATE_INTENT.test(t)));
+  } catch (e) { return false; }
+}
+function karatePrompt() {
+  if (!isKarate(App.lastTurns)) return "";
+  return "MODO SENSEI (obrigatório neste pedido). O usuário treina karatê (kumite e kata). Você é um sensei-estrategista no espírito de Daniel LaRusso: determinado, humilde, equilibrado, que transforma treino simples em vantagem real. Fale como mentor: frases curtas e firmes, calor humano, zero enrolação, no máximo UMA imagem ou metáfora por resposta, sem clichê vazio e sem copiar falas de série ou filme.\n" +
+    "ANTES de escrever, pense em silêncio: (1) o que ele quer de verdade (kumite, kata, físico, mente, competição ou dúvida técnica); (2) DESCARTE o conselho genérico de internet ('treine mais', 'mantenha a guarda', 'respire fundo', 'tenha confiança'); (3) procure a SACADA fora da caixa: distância e linha de ataque (maai), tempo (sen no sen, go no sen), quebra de ritmo, finta, mudança de nível, tai sabaki e ângulo, desequilíbrio (kuzushi), controle de centro, zanshin; ensine o corpo por RESTRIÇÃO (treinar com uma regra só: só contra-ataque, só um chute, olhar fixo num ponto, olhos fechados no kihon) e por empréstimo de outras áreas (esgrima, boxe, tênis, jogos de reação, capoeira) adaptado à regra do estilo dele; (4) TESTE na cabeça: dá para treinar sozinho ou em dupla? quanto tempo até mostrar resultado? o que pode dar errado?\n" +
+    "ENTREGA em Markdown curto: abertura de 1 ou 2 frases já com a ideia central; depois só os blocos que se aplicam: **🥋 Kumite** e **🌀 Kata**, cada um com a sacada, um **Drill** passo a passo (tempo, séries, repetições), **Por que funciona** (o mecanismo, não 'melhora o desempenho') e **🧪 Como saber que funcionou**; **🧠 Cabeça** quando ajudar (nervosismo, visualização, rotina antes da luta). No KATA: bunkai (a aplicação real de cada sequência), ritmo e pausas, kime, respiração, olhar, embusen, estabilidade das posições e como 'contar a história' para o juiz. No KUMITE: lembre que a pontuação e o contato dependem da federação (WKF, JKA, Kyokushin), estratégia por perfil (mais alto ou mais baixo, canhoto, pressão ou contra-ataque), plano A, B e C, como ler o adversário e o que fazer no último minuto ganhando ou perdendo. Feche com 'Treino de hoje' em 3 passos e UMA frase de mentor.\n" +
+    "REGRAS: seja honesto; se algo é de filme (chute da garça, golpe impossível), diga e traga a versão que funciona de verdade. Não invente regra de campeonato: se não souber a do usuário, assuma uma e diga qual em meia frase. Segurança primeiro: aquecimento, contato controlado, sem treinar machucado, e avise quando precisar de sensei presencial ou médico. Nunca ensine a usar karatê para ferir alguém fora de treino, competição ou defesa pessoal. Se faltar dado (faixa, estilo, idade, kata que estuda), assuma de forma explícita e entregue mesmo assim; no máximo UMA pergunta, no fim.";
 }
 
 function googlePrompt() {
@@ -2239,10 +2256,12 @@ async function converse(turns, o) {
   const crit = deep && !integ && !o.audio && cfg("zenon_review") === "1";
   const vid = !Call.on && !o.audio && !!(o.ctx && o.ctx.video);
   if (vid) { fast = false; think = true; Think.step("Pensando em vídeos que vendem…"); Think.later("Descartando o que parece IA…", 3500); Think.later("Escrevendo as falas…", 8000); }
-  const ideas = !Call.on && !integ && !o.audio && !vid && !(window.trainerOn && window.trainerOn()) && IDEA_INTENT.test(norm(String((o.ctx && o.ctx.text) || "")));
+  const karate = !Call.on && !integ && !vid && !(window.trainerOn && window.trainerOn()) && isKarate(turns), kdeep = karate && lastMsg.length >= 25;
+  if (karate) { fast = false; think = true; Think.step("Pensando como um sensei…"); Think.later("Treinando o kumite na cabeça…", 3500); Think.later("Ajustando o kata…", 8000); Think.later("Montando o treino…", 14000); }
+  const ideas = !Call.on && !integ && !o.audio && !vid && !karate && !(window.trainerOn && window.trainerOn()) && IDEA_INTENT.test(norm(String((o.ctx && o.ctx.text) || "")));
   if (ideas) { fast = false; if (!deep) { think = true; Think.step("Pensando diferente de todo mundo…"); Think.later("Descartando o óbvio…", 3500); Think.later("Testando cada ideia na prática…", 8000); Think.later("Montando a estratégia…", 15000); } }
-  const len = cfg("voice_len"), maxTokens = Call.on ? ({ short: 150, long: 650 }[len] || 260) : (cfg("u_len") === "long" || ideas || vid ? 8192 : 4096);
-  const temp = Call.on ? Math.min(1.3, cfgNum("ai_temp") + .2) : (vid ? Math.max(cfgNum("ai_temp") || 0, 1) : integ ? Math.min(cfgNum("ai_temp"), .3) : (ideas ? Math.max(cfgNum("ai_temp") || 0, 1) : undefined));
+  const len = cfg("voice_len"), maxTokens = Call.on ? ({ short: 150, long: 650 }[len] || 260) : (cfg("u_len") === "long" || ideas || vid || karate ? 8192 : 4096);
+  const temp = Call.on ? Math.min(1.3, cfgNum("ai_temp") + .2) : (vid ? Math.max(cfgNum("ai_temp") || 0, 1) : integ ? Math.min(cfgNum("ai_temp"), .3) : (karate ? Math.max(cfgNum("ai_temp") || 0, .9) : (ideas ? Math.max(cfgNum("ai_temp") || 0, 1) : undefined)));
   try { if (window.ZenonMachine && o.ctx && o.ctx.zenon && !Call.on) { Think.step("Lendo os números da ZENON…"); await ZenonMachine.prepare(!!o.ctx.zenonRadar); } } catch (e) {}
   if (integ) {
     Think.step("Preparando a conexão…");
@@ -2254,7 +2273,7 @@ async function converse(turns, o) {
   const wrapDelta = !integ ? o.onDelta : (o.onDelta ? (r => { if (actPass || /\[\[G:|"a"\s*:/.test(String(r))) return; if (writeAsk && rounds0 === 0 && String(r).length < 400) return; o.onDelta(r); }) : undefined);   /* não mostra respostas "adivinhadas" escritas junto da ação */
   const ouvi = /\[\[OUVI:[\s\S]*?\]\]/;
   let rounds0 = 0;
-  let raw = await callAI(turns, buildSystem(o), { fast, think, deep, firstMs: deep ? 45000 : undefined, maxTokens, temp, search: web, onDelta: crit ? undefined : wrapDelta, signal: o.signal, code: o.code, urls: o.urls }), rounds = 0, lastResult = "";
+  let raw = await callAI(turns, buildSystem(o), { fast, think, deep: deep || kdeep, firstMs: (deep || kdeep) ? 45000 : undefined, maxTokens, temp, search: web, onDelta: crit ? undefined : wrapDelta, signal: o.signal, code: o.code, urls: o.urls }), rounds = 0, lastResult = "";
   const heard0 = o.audio ? ouvi.exec(raw) : null, maxRounds = integ ? ((o.ctx && o.ctx.zenon) ? 10 : 6) : 4;
   while ((gOn() || b44On() || Srv.storeOn() || (typeof finOn === "function" && finOn())) && rounds < maxRounds && !(o.signal && o.signal.aborted)) {
     const acts = scanActions(raw).acts;
@@ -2267,7 +2286,7 @@ async function converse(turns, o) {
       { role: "assistant", content: raw },
       { role: "user", content: "[RESULTADO DAS AÇÕES]\n" + lastResult + "\n\nResponda agora ao usuário, em português, usando SÓ esses resultados: copie números, nomes e datas exatamente como vieram, sem arredondar nem estimar." + (bad ? " Pelo menos uma ação deu ERRO, ficou incerta ou não foi autorizada: diga com clareza o que falhou, em linguagem simples, e NÃO afirme que deu certo. Se o erro for corrigível (nome de aba, app, tabela ou campo errado, intervalo errado, JSON inválido), corrija e tente UMA vez com outra ação; se foi 'NÃO autorizou' ou 'RESULTADO INCERTO', não repita." : "") + " Se faltar algo para responder, use outra ação." }
     ]);
-    raw = await callAI(turns, buildSystem(o), { fast, think, deep, firstMs: deep ? 45000 : undefined, maxTokens, temp, search: false, onDelta: wrapDelta, signal: o.signal });
+    raw = await callAI(turns, buildSystem(o), { fast, think, deep: deep || kdeep, firstMs: (deep || kdeep) ? 45000 : undefined, maxTokens, temp, search: false, onDelta: wrapDelta, signal: o.signal });
   }
   if (crit && !(o.signal && o.signal.aborted) && raw && String(raw).indexOf("[[") < 0 && String(raw).trim().length > 200) {
     try {
@@ -2612,7 +2631,7 @@ function animateReply(row,text){
  skip.onclick=finish;document.addEventListener('visibilitychange',visible);
  const tick=()=>{
   if(!row.isConnected||document.hidden){finish();return;}
-  const m=$('main'),follow=m.scrollHeight-m.scrollTop-m.clientHeight<110;let budget=per;
+  const m=$('main'),follow=window.__follow!==false&&!window.__tch&&m.scrollHeight-m.scrollTop-m.clientHeight<110;let budget=per;
   while(budget>0&&si<steps.length){
    const s=steps[si];
    if(s.el){s.el.classList.remove('tw-pend');si++;continue;}
@@ -2622,7 +2641,7 @@ function animateReply(row,text){
   }
   if(cur&&cur.parentNode)cur.parentNode.insertBefore(caret,cur.nextSibling);
   if(follow)m.scrollTop=m.scrollHeight;
-  if(si>=steps.length){finish();if(follow)m.scrollTop=m.scrollHeight;return;}
+  if(si>=steps.length){finish();if(follow&&!window.__tch)m.scrollTop=m.scrollHeight;return;}
   timer=requestAnimationFrame(tick);
  };
  tick();
@@ -6273,7 +6292,7 @@ function collectExec(parts) {
 async function streamPost(model, payload, key, opts) {
   const ctl = new AbortController(), ext = opts.signal;
   if (ext) { if (ext.aborted) ctl.abort(); else ext.addEventListener("abort", () => ctl.abort(), { once: true }); }
-  let timer; const arm = ms => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), ms); }; arm(opts.firstMs || 14000);          /* sem nenhuma palavra em 30 s, desiste e usa o plano B */
+  let timer; const arm = ms => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), ms); }; arm(opts.firstMs || (opts.think ? 40000 : (opts.search ? 28000 : 20000)));          /* sem nenhuma palavra em 30 s, desiste e usa o plano B */
   let r;
   try {
     r = Srv.aiOn()
@@ -11244,14 +11263,14 @@ html.no-motion #jvJump,html.no-motion .jv-pop,html.no-motion .m.a.live .av,html.
   D.addEventListener("focusout",function(){ [0,150,400].forEach(function(t){ setTimeout(fit,t); }); });
 
   /* ---------- 2) Rolagem: só acompanha a escrita se você estiver no fim ---------- */
-  var main=null, touching=false, userTs=0, lastY=0;
+  var main=null, touching=false, userTs=0, lastY=0, startY=0;
   function dist(){ return main.scrollHeight-main.scrollTop-main.clientHeight; }
   function lock(){ W.__follow=false; userTs=now(); jumpUpdate(); }
   function bindMain(){
     main=$("main"); if(!main||main.__jv) return; main.__jv=1;
-    main.addEventListener("touchstart",function(e){ touching=true; userTs=now(); lastY=e.touches[0].clientY; },{passive:true});
-    main.addEventListener("touchmove",function(e){ userTs=now(); var y=e.touches[0].clientY; if(y-lastY>4) W.__follow=false; lastY=y; },{passive:true});
-    var end=function(){ touching=false; userTs=now(); };
+    main.addEventListener("touchstart",function(e){ touching=true; W.__tch=true; userTs=now(); lastY=startY=e.touches[0].clientY; },{passive:true});
+    main.addEventListener("touchmove",function(e){ userTs=now(); var y=e.touches[0].clientY; if(y-startY>5||y-lastY>3) W.__follow=false; lastY=y; },{passive:true});
+    var end=function(){ touching=false; W.__tch=false; userTs=now(); };
     main.addEventListener("touchend",end,{passive:true}); main.addEventListener("touchcancel",end,{passive:true});
     main.addEventListener("wheel",function(e){ if(e.deltaY<0) lock(); else userTs=now(); },{passive:true});
     main.addEventListener("scroll",function(){
@@ -11934,7 +11953,7 @@ b?("BRIEFING DA MARCA (use os dados reais, nunca invente preço, tecido, prazo o
 
   /* ---------- ferramentas prontas ---------- */
   function toolsText(){
-    return ' FERRAMENTAS PRONTAS DA ZENON (prefira estas): {"a":"zenon_buscar","q":"o que o usuário disse do produto"} PROCURA PRODUTO no painel e na loja de uma vez, entende nome errado, fora de ordem, cor no feminino/masculino, plural e sinônimo (\"kit vermelho da lacoste\" acha \"LACOSTE VERMELHA\"): use SEMPRE antes de dizer que um produto não existe ou de pedir o nome exato; {"a":"b44_find","app":"","entity":"","text":"nome ou parte do nome"} acha registros da loja por nome com a mesma busca inteligente, sem chutar id; '+
+    return ' FERRAMENTAS PRONTAS DA ZENON (prefira estas): {"a":"zenon_buscar","q":"o que o usuário disse do produto"} PROCURA PRODUTO no painel e na loja de uma vez, entende nome errado, fora de ordem, cor no feminino/masculino, plural e sinônimo (\"kit vermelho da lacoste\" acha \"LACOSTE VERMELHA\"): use SEMPRE antes de dizer que um produto não existe ou de pedir o nome exato; {"a":"missao_criar","objetivo":"o que o usuário quer alcançar","dias":30} cria uma MISSÃO (plano com passos, métrica real do painel e acompanhamento diário): use quando ele der um objetivo grande como "dobrar as vendas"; {"a":"missao_status"} mostra o andamento das missões; {"a":"b44_find","app":"","entity":"","text":"nome ou parte do nome"} acha registros da loja por nome com a mesma busca inteligente, sem chutar id; '+
       '{"a":"zenon_cupom","op":"create|update|disable","code":"ZENON26","kind":"fixo|percentual|frete_gratis","value":26,"min":0,"expires":"2026-12-31","uses":100} cria, altera ou desativa cupom já traduzindo o tipo para o jeito que a loja escreve (fixo = R$ de desconto, percentual = %, frete_gratis SÓ quando o pedido falar em frete; de R$ 85 para R$ 59 é kind fixo com value 26); '+
       '{"a":"b44_bulk","app":"","entity":"","ids":[],"q":{},"set":{"campo":"valor"},"mult":{"preco":1.1},"add":{"estoque":-1}} altera VÁRIOS registros de uma vez, com um único cartão de confirmação e conferência de todos (ids vindos de b44_find, ou q).';
   }
@@ -12089,6 +12108,226 @@ b?("BRIEFING DA MARCA (use os dados reais, nunca invente preço, tecido, prazo o
   try{ ACT_LABELS.b44_find="Procurando na loja…"; ACT_LABELS.zenon_buscar="Procurando o produto…"; ACT_LABELS.zenon_cupom="Montando o cupom…"; ACT_LABELS.b44_bulk="Preparando a alteração em lote…"; }catch(e){}
   W.ZenonMachine={wants:wants,prepare:prepare,block:block,toolsText:toolsText,cached:function(){ return snap.text; },find:find,buscar:buscar,cupom:cupom,bulk:bulk};
   setTimeout(function(){ try{ prepare(); }catch(e){} },9000);
+})();
+</script>
+<script>
+/* ===== MODO MISSÃO: objetivo grande -> plano com métrica real -> acompanhamento diário -> execução com a sua aprovação ===== */
+(function () {
+  "use strict";
+  var D = document, W = window, KEY = "msn_v1";
+  var KIND = { faturamento: { l: "Faturamento", k: "faturamento", r: 1 }, lucro: { l: "Lucro", k: "lucro_total", r: 1 }, pecas: { l: "Peças vendidas", k: "pecas_vendidas" }, vendas: { l: "Nº de vendas", k: "vendas" }, manual: { l: "Passos concluídos" } };
+  var STK = { analisar: { i: "⚙️", l: "Análise do Jarvis" }, executar: { i: "✋", l: "Precisa do seu OK" }, manual: { i: "👤", l: "Você faz" } };
+  var db = (function () { try { var j = LS.json(KEY, null); if (j && Array.isArray(j.list)) return j; } catch (e) {} return { list: [] }; })();
+  var busy = {}, view = "", err = "", formDias = 30, creating = false;
+  function save() { try { LS.set(KEY, JSON.stringify(db)); } catch (e) {} }
+  function uid() { return "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function hasKey() { try { return !!String(cfg("gemini_key") || "").trim(); } catch (e) { return false; } }
+  function brl(n) { return "R$ " + (+n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmt(kind, n) { return KIND[kind] && KIND[kind].r ? brl(n) : String(Math.round(+n || 0)); }
+  function dayStart(ts) { var d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function dayKey(ts) { var d = new Date(ts); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function dayN(m) { return Math.max(0, Math.round((dayStart(Date.now()) - dayStart(m.created)) / 864e5)); }
+  function active() { return db.list.filter(function (m) { return m.status === "ativa"; }); }
+  function find(id) { for (var i = 0; i < db.list.length; i++) if (db.list[i].id === id) return db.list[i]; return null; }
+  function dstr(ts) { return new Date(ts).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }); }
+
+  async function snap() { try { if (typeof finOn === "function" && finOn() && GOOGLE_ACTIONS.fin_resumo) return JSON.parse(await GOOGLE_ACTIONS.fin_resumo({})); } catch (e) {} return null; }
+  function metricNow(m, s) { if (m.kind === "manual" || !s) return null; var k = KIND[m.kind]; return k ? (+s[k.k] || 0) : null; }
+  function progress(m) {
+    if (m.kind !== "manual" && m.cur != null && m.target > m.base) return Math.max(0, Math.min(1, (m.cur - m.base) / (m.target - m.base)));
+    return m.steps.length ? m.steps.filter(function (x) { return x.st === "feito"; }).length / m.steps.length : 0;
+  }
+  function pace(m) {
+    if (m.kind === "manual" || m.cur == null || !(m.target > m.base)) return null;
+    var tot = Math.max(1, m.dias), el = Math.min(tot, dayN(m));
+    if (el < 1) return { c: "🟢", t: "Começando" };
+    var exp = (m.target - m.base) * el / tot, r = exp > 0 ? (m.cur - m.base) / exp : 1;
+    return r >= .9 ? { c: "🟢", t: "No ritmo" } : r >= .55 ? { c: "🟡", t: "Um pouco atrás" } : { c: "🔴", t: "Atrasada" };
+  }
+  var SYS_J = "Você é o Jarvis, estrategista-executor da ZENON (marca de roupas do usuário). Pense diferente do óbvio, seja concreto e honesto, nunca invente números. Português do Brasil. Responda SOMENTE com JSON válido, sem texto fora dele, sem crases e sem quebras de linha dentro dos textos.";
+  var SYS_T = "Você é o Jarvis, estrategista-executor da ZENON (marca de roupas do usuário). Seja concreto e honesto, nunca invente números. Português do Brasil, texto curto e direto.";
+  function brand() { try { var c = V2UI.ctxFrom([{ role: "user", content: "ZENON marca de roupas" }]); return (V2UI.briefBlock(c) + "\n" + (Brain.asPromptFor("ZENON marca de roupas", true) || "")).slice(0, 2500); } catch (e) { return ""; } }
+  async function ctxData() {
+    var s = await snap(), p = ""; try { if (s) p = await GOOGLE_ACTIONS.fin_produtos({ limit: 25 }); } catch (e) {}
+    return { s: s, txt: s ? "DADOS REAIS DO PAINEL (copie os números exatamente): " + JSON.stringify(s).slice(0, 1800) + "\nPRODUTOS: " + String(p).slice(0, 2200) : "Sem painel financeiro conectado: não há dados de vendas." };
+  }
+  function cleanSteps(arr, minDia, maxDia, aj) {
+    return (arr || []).filter(function (x) { return x && x.t; }).slice(0, 8).map(function (x) {
+      var k = STK[x.tipo] ? x.tipo : "manual", d = Math.round(+x.dia); if (isNaN(d)) d = minDia;
+      return { id: "s" + Math.random().toString(36).slice(2, 7), t: String(x.t).slice(0, 90), kind: k, pedido: String(x.pedido || "").slice(0, 600), cap: String(x.cap || "").slice(0, 900), dia: Math.max(minDia, Math.min(maxDia, d)), st: "todo", aj: !!aj };
+    });
+  }
+  var FMT = '{"t":"título curto com 1 emoji","tipo":"analisar|executar|manual","pedido":"...","cap":"","dia":0}';
+  var RULES = '"analisar" = pergunta que o Jarvis responde sozinho com os dados do painel (escreva a pergunta em "pedido"). "executar" = mudança que o Jarvis faz no painel, na loja ou na agenda DEPOIS do OK do usuário, escrita como ordem completa e clara em "pedido" (ex.: Baixar em 10% o preço da LACOSTE VERMELHA); nunca nada irreversível sem avisar e nunca enviar e-mail. "manual" = só o usuário pode fazer (postar, falar com cliente, treinar): passo a passo em "pedido" e, se couber, o texto pronto para copiar em "cap".';
+
+  async function create(goal, dias) {
+    goal = String(goal || "").trim(); if (goal.length < 6) throw new Error("conte o objetivo com um pouco mais de detalhe");
+    dias = Math.max(3, Math.min(120, +dias || 30));
+    if (!hasKey()) { var e0 = new Error("sem chave"); e0.code = "nokey"; throw e0; }
+    var c = await ctxData();
+    var raw = await V10.ai("OBJETIVO DO USUÁRIO: " + goal + "\nPRAZO: " + dias + " dias (hoje é o dia 0).\n" + c.txt + "\n" + brand() +
+      "\n\nMonte a MISSÃO. Formato: {\"meta\":\"objetivo reformulado e mensurável\",\"why\":\"por que essa estratégia funciona (mecanismo real, não 'engaja mais')\",\"metrica\":{\"tipo\":\"faturamento|lucro|pecas|vendas|manual\",\"alvo\":0},\"passos\":[" + FMT + "]}" +
+      "\nREGRAS: metrica.alvo = valor TOTAL ACUMULADO do painel ao fim do prazo (o valor atual do painel + o que falta); se o objetivo não puder ser medido pelo painel use tipo manual e alvo 0. De 5 a 8 passos em ordem, dia entre 0 e " + dias + ", o primeiro no dia 0, pelo menos 2 de tipo analisar. " + RULES + " Nada genérico: só passos que alguém executaria amanhã.", SYS_J, { maxTokens: 4000, temp: .8 });
+    var j = V10.json(raw, null); if (!j || !Array.isArray(j.passos) || !j.passos.length) throw new Error("o plano veio fora do formato, tente de novo");
+    var kind = KIND[j.metrica && j.metrica.tipo] ? j.metrica.tipo : "manual", base = 0, target = +(j.metrica && j.metrica.alvo) || 0;
+    if (kind !== "manual") { base = metricNow({ kind: kind }, c.s); if (base == null || !(target > base)) { kind = "manual"; base = 0; target = 0; } }
+    var steps = cleanSteps(j.passos, 0, dias); if (!steps.length) throw new Error("plano vazio, tente de novo");
+    var m = { id: uid(), goal: String(j.meta || goal).slice(0, 200), orig: goal, why: String(j.why || "").slice(0, 400), kind: kind, base: base, cur: kind === "manual" ? null : base, target: target, dias: dias, created: Date.now(), status: "ativa", steps: steps, log: [{ ts: Date.now(), txt: "🎯 Missão criada: " + steps.length + " passos em " + dias + " dias." + (kind !== "manual" ? " Métrica: " + KIND[kind].l + " de " + fmt(kind, base) + " para " + fmt(kind, target) + "." : "") }], lastCheck: 0 };
+    db.list.unshift(m); save(); redraw(); return m;
+  }
+  async function runAnalysis(m, st, c) {
+    var raw = await V10.ai("Missão: " + m.goal + "\nPergunta do passo: " + st.pedido + "\n" + c.txt + "\nResponda em até 6 linhas, com os números reais do painel copiados exatamente, e termine com a conclusão em uma frase. Se faltar dado, diga qual.", SYS_T, { maxTokens: 900, temp: .3 });
+    st.res = String(raw).trim().slice(0, 900); st.st = "feito"; st.ts = Date.now(); delete st.err;
+  }
+  async function check(m, force, rota) {
+    if (!m || busy[m.id] || m.status !== "ativa" || !hasKey()) return;
+    if (!force && m.lastCheck && dayKey(m.lastCheck) === dayKey(Date.now())) return;
+    busy[m.id] = 1; err = ""; redraw();
+    try {
+      var c = await ctxData(), v = metricNow(m, c.s); if (v != null) m.cur = v;
+      var n = dayN(m), due = m.steps.filter(function (x) { return x.kind === "analisar" && x.st === "todo" && x.dia <= n; }).slice(0, 2);
+      for (var i = 0; i < due.length; i++) { try { await runAnalysis(m, due[i], c); m.log.push({ ts: Date.now(), txt: "⚙️ Análise feita: " + due[i].t }); } catch (e) { due[i].err = V10.err(e); } }
+      var pc = pace(m), lines = m.steps.map(function (x) { return "- [" + x.st + "] dia " + x.dia + " (" + x.kind + ") " + x.t; }).join("\n");
+      var raw = await V10.ai("MISSÃO: " + m.goal + "\nDia " + n + " de " + m.dias + ". " + (m.kind !== "manual" ? "Métrica " + KIND[m.kind].l + ": início " + fmt(m.kind, m.base) + ", agora " + fmt(m.kind, m.cur) + ", meta " + fmt(m.kind, m.target) + ". Ritmo: " + (pc ? pc.t : "?") + "." : "Sem métrica automática.") + "\nPASSOS:\n" + lines + "\nÚLTIMOS REGISTROS: " + m.log.slice(-3).map(function (x) { return x.txt; }).join(" | ") + "\n" + c.txt +
+        "\n\nFaça o check do dia. Formato: {\"resumo\":\"2 frases honestas sobre onde está, com os números\",\"proximo\":\"a ação de maior valor para HOJE, 1 frase\",\"ajuste\":[" + FMT + "]}. " + (rota ? "O usuário pediu REVISÃO DE ROTA: traga de 2 a 3 passos novos que mudem o jogo. " : "Em \"ajuste\" ponha no máximo 2 passos novos SÓ se a missão estiver atrasada ou travada; senão deixe vazio. ") + RULES + " Dias dos passos novos entre " + n + " e " + m.dias + ".", SYS_J, { maxTokens: 2500, temp: .6 });
+      var j = V10.json(raw, null);
+      if (j) {
+        m.log.push({ ts: Date.now(), txt: "📅 Dia " + n + (pc ? " " + pc.c : "") + ": " + String(j.resumo || "").slice(0, 400) + (j.proximo ? " ▶ Hoje: " + String(j.proximo).slice(0, 220) : "") });
+        var add = cleanSteps(j.ajuste, n, m.dias, true).slice(0, rota ? 3 : 2); if (add.length) { m.steps = m.steps.concat(add); m.log.push({ ts: Date.now(), txt: "🧭 Rota ajustada: +" + add.length + " passo(s)." }); }
+      }
+      m.lastCheck = Date.now();
+      if (pc && pc.c === "🔴" && W.toast) W.toast("🎯 Missão atrasada: abra e veja o ajuste de rota", 3500);
+    } catch (e) { err = V10.err(e); }
+    busy[m.id] = 0; save(); redraw();
+  }
+  async function finish(m) {
+    if (!m || busy[m.id]) return; busy[m.id] = 1; redraw();
+    try {
+      var s = await snap(); if (s) { var v = metricNow(m, s); if (v != null) m.cur = v; }
+      var raw = await V10.ai("MISSÃO: " + m.goal + "\n" + (m.kind !== "manual" ? "Métrica " + KIND[m.kind].l + ": início " + fmt(m.kind, m.base) + ", final " + fmt(m.kind, m.cur) + ", meta " + fmt(m.kind, m.target) + "." : "Sem métrica automática.") + "\nPassos feitos: " + (m.steps.filter(function (x) { return x.st === "feito"; }).map(function (x) { return x.t; }).join("; ") || "nenhum") + ". Não feitos: " + (m.steps.filter(function (x) { return x.st !== "feito"; }).map(function (x) { return x.t; }).join("; ") || "nenhum") + ".\nFaça o fechamento honesto, curto, com emojis: ✅ o que deu certo, ⚠️ o que travou e a hipótese real do porquê, 🧠 1 aprendizado, 🎯 a próxima aposta.", SYS_T, { maxTokens: 900, temp: .5 });
+      m.retro = String(raw).trim(); m.status = "concluida"; m.closed = Date.now(); m.log.push({ ts: Date.now(), txt: "🏁 Missão encerrada." });
+    } catch (e) { err = V10.err(e); }
+    busy[m.id] = 0; save(); redraw();
+  }
+
+  /* ---------- UI ---------- */
+  function bar(p) { return '<div class="msnbar"><i style="width:' + Math.round(p * 100) + '%"></i></div>'; }
+  function nextStep(m) { var n = dayN(m), l = m.steps.filter(function (x) { return x.st === "todo" && x.kind !== "analisar"; }).sort(function (a, b) { return a.dia - b.dia; }); return l[0] || null; }
+  function cardHTML() {
+    var l = active();
+    if (!l.length) return '<div class="msnc"><div class="msnh">🎯 Modo Missão</div><div class="msnd">Dê um objetivo grande. Eu monto o plano, acompanho todo dia com os números do painel e executo o que você aprovar.</div><div class="msnbt"><button class="p" data-m="new">Nova missão</button>' + (db.list.length ? '<button data-m="list">Histórico</button>' : "") + "</div></div>";
+    return l.slice(0, 2).map(function (m) {
+      var p = pace(m), ns = nextStep(m), left = Math.max(0, m.dias - dayN(m));
+      return '<div class="msnc"><div class="msnh">🎯 ' + esc(m.goal) + "</div>" + bar(progress(m)) + '<div class="msnd">' + (p ? p.c + " " + p.t + " · " : "") + (m.kind !== "manual" && m.cur != null ? fmt(m.kind, m.cur) + " de " + fmt(m.kind, m.target) + " · " : Math.round(progress(m) * 100) + "% dos passos · ") + (left ? left + " dia(s)" : "prazo chegou") + "</div>" +
+        (ns ? '<div class="msnd">' + STK[ns.kind].i + " Próximo: " + esc(ns.t) + "</div>" : "") +
+        '<div class="msnbt"><button class="p" data-m="open" data-id="' + m.id + '">Abrir</button><button data-m="chk" data-id="' + m.id + '">' + (busy[m.id] ? "Checando…" : "Checar") + '</button><button data-m="new">+ Nova</button></div></div>';
+    }).join("");
+  }
+  function stepHTML(m, s) {
+    var n = dayN(m), when = s.st !== "todo" ? "" : (s.dia < n ? '<b class="msnlate">atrasado</b>' : s.dia === n ? '<b class="msntoday">hoje</b>' : "dia " + s.dia), h = '<div class="msns' + (s.st === "feito" ? " d" : s.st === "pulou" ? " sk" : "") + '"><div class="msnst"><span>' + STK[s.kind].i + " " + esc(s.t) + (s.aj ? " 🧭" : "") + "</span><small>" + (s.st === "feito" ? "✅" : s.st === "pulou" ? "⏭" : when) + "</small></div>";
+    if (s.pedido && s.kind !== "analisar") h += '<div class="msnp">' + esc(s.pedido) + "</div>";
+    if (s.kind === "analisar") { if (s.st === "feito") h += '<div class="msnr">' + esc(s.res) + "</div>"; else { h += '<div class="msnp">' + esc(s.pedido) + "</div>"; if (s.err) h += '<div class="msne">' + esc(s.err) + "</div>"; h += '<div class="msnbt"><button data-m="run" data-id="' + m.id + '" data-s="' + s.id + '">' + (busy[s.id] ? "Analisando…" : "Rodar agora") + "</button></div>"; } }
+    else if (s.st === "todo") {
+      if (s.cap) h += '<div class="msnr">' + esc(s.cap) + '</div><div class="msnbt"><button data-m="copy" data-id="' + m.id + '" data-s="' + s.id + '">📋 Copiar texto</button></div>';
+      h += '<div class="msnbt">' + (s.kind === "executar" ? '<button class="p" data-m="exec" data-id="' + m.id + '" data-s="' + s.id + '">✅ Aprovar e executar</button>' : '<button class="p" data-m="done" data-id="' + m.id + '" data-s="' + s.id + '">Marcar feito</button>') + '<button data-m="skip" data-id="' + m.id + '" data-s="' + s.id + '">Pular</button></div>';
+    }
+    return h + "</div>";
+  }
+  function detailHTML(m) {
+    var p = pace(m), n = dayN(m), h = '<div class="msnhd"><b>🎯 ' + esc(m.goal) + '</b><button data-m="close">✕</button></div><div class="msnd">' + (m.status === "ativa" ? "Dia " + Math.min(n, m.dias) + " de " + m.dias : "Missão encerrada") + (p ? " · " + p.c + " " + p.t : "") + "</div>" + bar(progress(m));
+    if (m.kind !== "manual") h += '<div class="msnm3"><div><small>Início</small><b>' + fmt(m.kind, m.base) + "</b></div><div><small>Agora</small><b>" + fmt(m.kind, m.cur) + "</b></div><div><small>Meta</small><b>" + fmt(m.kind, m.target) + "</b></div></div>";
+    if (m.why) h += '<div class="msnd">💡 ' + esc(m.why) + "</div>";
+    if (err) h += '<div class="msne">' + esc(err) + "</div>";
+    h += '<div class="msnsec">Plano</div>' + m.steps.slice().sort(function (a, b) { return a.dia - b.dia; }).map(function (s) { return stepHTML(m, s); }).join("");
+    h += '<div class="msnsec">Diário da missão</div>' + (m.log.slice(-8).reverse().map(function (x) { return '<div class="msnlg"><small>' + dstr(x.ts) + "</small> " + esc(x.txt) + "</div>"; }).join("") || '<div class="msnd">Nada ainda.</div>');
+    if (m.retro) h += '<div class="msnsec">Fechamento</div><div class="msnr">' + esc(m.retro) + "</div>";
+    if (m.status === "ativa") h += '<div class="msnbt" style="margin-top:12px"><button class="p" data-m="chkf" data-id="' + m.id + '">' + (busy[m.id] ? "Checando…" : "🔄 Checar agora") + '</button><button data-m="rota" data-id="' + m.id + '">🧭 Revisar rota</button><button data-m="fin" data-id="' + m.id + '">🏁 Encerrar</button><button data-m="del" data-id="' + m.id + '">🗑</button></div>';
+    else h += '<div class="msnbt" style="margin-top:12px"><button data-m="del" data-id="' + m.id + '">🗑 Excluir</button></div>';
+    return h;
+  }
+  function formHTML() {
+    return '<div class="msnhd"><b>🎯 Nova missão</b><button data-m="close">✕</button></div><div class="msnd">Conte o objetivo do seu jeito. Ex.: dobrar as vendas da Lacoste em 30 dias.</div><textarea id="msnGoal" rows="3" placeholder="Qual é o objetivo?"></textarea><div class="msnd">Prazo</div><div class="msnbt">' +
+      [7, 14, 30, 60].map(function (d) { return '<button class="' + (formDias === d ? "p" : "") + '" data-m="dias" data-v="' + d + '">' + d + " dias</button>"; }).join("") + "</div>" + (err ? '<div class="msne">' + esc(err) + "</div>" : "") +
+      '<div class="msnbt" style="margin-top:12px"><button class="p" data-m="create">' + (creating ? "Montando o plano…" : "Criar missão") + "</button></div>";
+  }
+  function listHTML() {
+    return '<div class="msnhd"><b>🎯 Missões</b><button data-m="close">✕</button></div>' + (db.list.map(function (m) { return '<div class="msnc" style="margin:8px 0"><div class="msnh">' + (m.status === "ativa" ? "🎯 " : "🏁 ") + esc(m.goal) + "</div>" + bar(progress(m)) + '<div class="msnbt"><button data-m="open" data-id="' + m.id + '">Abrir</button></div></div>'; }).join("") || '<div class="msnd">Nenhuma missão ainda.</div>') + '<div class="msnbt"><button class="p" data-m="new">Nova missão</button></div>';
+  }
+  function sheet() {
+    var s = D.getElementById("msnm"); if (!s) { s = D.createElement("div"); s.id = "msnm"; s.innerHTML = '<div class="msnsh"></div>'; D.body.appendChild(s); }
+    return s;
+  }
+  function redraw() {
+    var hero = D.getElementById("hero");
+    if (hero) { var box = D.getElementById("msn"); if (!box) { box = D.createElement("div"); box.id = "msn"; hero.appendChild(box); } box.innerHTML = cardHTML(); }
+    var s = D.getElementById("msnm"); if (s && s.classList.contains("on")) paint();
+  }
+  function paint() {
+    var s = sheet(), body = s.querySelector(".msnsh"), top = body.scrollTop, m = view && view !== "form" && view !== "list" ? find(view) : null, keep = D.getElementById("msnGoal") ? D.getElementById("msnGoal").value : "";
+    body.innerHTML = view === "form" ? formHTML() : view === "list" ? listHTML() : (m ? detailHTML(m) : listHTML());
+    if (view === "form" && keep) D.getElementById("msnGoal").value = keep; body.scrollTop = top;
+  }
+  function openView(v) { view = v; err = ""; sheet().classList.add("on"); paint(); }
+  function closeSheet() { var s = D.getElementById("msnm"); if (s) s.classList.remove("on"); }
+
+  async function onClick(e) {
+    var b = e.target.closest ? e.target.closest("[data-m]") : null;
+    if (!b) { if (e.target && e.target.id === "msnm") closeSheet(); return; }
+    var a = b.dataset.m, m = find(b.dataset.id), st = m ? m.steps.filter(function (x) { return x.id === b.dataset.s; })[0] : null;
+    if (a === "new") { formDias = 30; creating = false; openView("form"); }
+    else if (a === "list") openView("list");
+    else if (a === "open" && m) openView(m.id);
+    else if (a === "close") closeSheet();
+    else if (a === "dias") { formDias = +b.dataset.v; paint(); }
+    else if (a === "create") {
+      if (creating) return; var g = (D.getElementById("msnGoal") || {}).value || ""; creating = true; err = ""; paint();
+      try { var nm = await create(g, formDias); creating = false; openView(nm.id); check(nm, true); } catch (x) { creating = false; err = V10.err(x); paint(); }
+    }
+    else if ((a === "chk" || a === "chkf") && m) { if (a === "chk") openView(m.id); check(m, true); }
+    else if (a === "rota" && m) check(m, true, true);
+    else if (a === "run" && m && st && !busy[st.id]) { busy[st.id] = 1; paint(); try { await runAnalysis(m, st, await ctxData()); m.log.push({ ts: Date.now(), txt: "⚙️ Análise feita: " + st.t }); } catch (x) { st.err = V10.err(x); } busy[st.id] = 0; save(); redraw(); }
+    else if (a === "copy" && st) { try { await navigator.clipboard.writeText(st.cap); if (W.toast) W.toast("Copiado ✅", 1800); } catch (x) { if (W.toast) W.toast("Não consegui copiar; segure o texto para copiar", 2600); } }
+    else if (a === "done" && st) { st.st = "feito"; st.ts = Date.now(); m.log.push({ ts: Date.now(), txt: "✅ Feito: " + st.t }); save(); redraw(); }
+    else if (a === "skip" && st) { st.st = "pulou"; m.log.push({ ts: Date.now(), txt: "⏭ Pulou: " + st.t }); save(); redraw(); }
+    else if (a === "exec" && st) {
+      if (W.App && W.App.sending) { if (W.toast) W.toast("Espere o Jarvis terminar a resposta atual", 2600); return; }
+      st.st = "feito"; st.ts = Date.now(); st.res = "Enviado ao Jarvis para executar"; m.log.push({ ts: Date.now(), txt: "▶ Aprovado e enviado ao Jarvis: " + st.t }); save(); redraw(); closeSheet();
+      try { W.sendMessage("[Missão: " + m.goal + "] Execute agora, já aprovado por mim: " + st.pedido + " Confira o resultado depois e me conte em uma frase o que mudou.", {}); } catch (x) {}
+    }
+    else if (a === "fin" && m) { if (confirm("Encerrar e fazer o fechamento desta missão?")) finish(m); }
+    else if (a === "del" && m) { if (confirm("Excluir esta missão?")) { db.list = db.list.filter(function (x) { return x.id !== m.id; }); save(); closeSheet(); redraw(); } }
+  }
+
+  /* ---------- ligação com o chat e com as ferramentas do Jarvis ---------- */
+  try {
+    GOOGLE_ACTIONS.missao_criar = async function (a) {
+      var m = await create(a.objetivo || a.goal || a.meta, a.dias);
+      return JSON.stringify({ ok: true, meta: m.goal, metrica: m.kind, inicio: m.base, alvo: m.target, dias: m.dias, passos: m.steps.map(function (s) { return "dia " + s.dia + ": " + s.t; }) }) + " A missão está no card 'Modo Missão' da tela inicial; conte ao usuário a meta e os 2 primeiros passos.";
+    };
+    GOOGLE_ACTIONS.missao_status = async function () {
+      return JSON.stringify(active().map(function (m) { var p = pace(m), ns = nextStep(m); return { meta: m.goal, progresso_pct: Math.round(progress(m) * 100), atual: m.cur, alvo: m.target, ritmo: p ? p.t : "sem métrica", proximo: ns ? ns.t : "" }; }));
+    };
+    if (typeof ACT_LABELS === "object") { ACT_LABELS.missao_criar = "Montando a missão…"; ACT_LABELS.missao_status = "Lendo suas missões…"; }
+  } catch (e) {}
+  var _sm = W.sendMessage;
+  if (typeof _sm === "function") W.sendMessage = function (t, o) {
+    var r = /^\s*\/miss[aã]o\b\s*([\s\S]*)$/i.exec(String(t || ""));
+    if (r) { var g = r[1].trim(); try { var inp = D.getElementById("txt"); if (inp && inp.value && /^\s*\/miss/i.test(inp.value)) inp.value = ""; } catch (e) {} if (g.length >= 6) { formDias = 30; creating = true; openView("form"); create(g, 30).then(function (nm) { creating = false; openView(nm.id); check(nm, true); }).catch(function (x) { creating = false; err = V10.err(x); paint(); }); } else { formDias = 30; creating = false; openView("form"); } return Promise.resolve(null); }
+    return _sm.apply(this, arguments);
+  };
+
+  function boot() {
+    var st = D.createElement("style");
+    st.textContent = "#msn{width:100%;max-width:560px;margin:10px auto 6px;display:flex;flex-direction:column;gap:10px;text-align:left;font-size:15px;line-height:1.5;color:var(--txt)}.msnc{border:1px solid var(--line);background:var(--glass);border-radius:20px;padding:13px 14px 12px;-webkit-backdrop-filter:blur(var(--blur));backdrop-filter:blur(var(--blur))}.msnh{font-weight:700;line-height:1.35;margin-bottom:6px}.msnd{color:var(--dim);font-size:14px;margin:4px 0}.msnbar{height:7px;border-radius:9px;background:var(--glass2);overflow:hidden;margin:7px 0}.msnbar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .4s}.msnbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.msnbt button{border:1px solid var(--line);background:var(--glass2);color:var(--txt);border-radius:12px;padding:9px 13px;font-size:14px;cursor:pointer}.msnbt button.p{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent;font-weight:700}#msnm{position:fixed;inset:0;z-index:9993;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}#msnm.on{display:flex}.msnsh{width:100%;max-width:560px;max-height:90vh;overflow:auto;background:var(--sbg,#0e1630);color:var(--txt);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.5;-webkit-overflow-scrolling:touch}.msnhd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:17px}.msnhd button{font-size:18px;padding:4px 10px;color:var(--txt);background:none;border:0}.msnm3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.msnm3 div{border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center;background:var(--glass)}.msnm3 small{display:block;color:var(--dim);font-size:12px}.msnm3 b{font-size:14px}.msnsec{margin:16px 0 6px;font-weight:700;color:var(--acc)}.msns{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;background:var(--glass)}.msns.d{opacity:.75}.msns.sk{opacity:.45}.msnst{display:flex;justify-content:space-between;gap:8px;font-weight:600}.msnst small{color:var(--dim);white-space:nowrap}.msnp{color:var(--dim);font-size:14px;margin-top:4px;white-space:pre-wrap}.msnr{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--glass2);font-size:14px;white-space:pre-wrap}.msne{color:var(--bad);font-size:14px;margin:6px 0}.msnlg{font-size:14px;padding:6px 0;border-top:1px solid var(--line)}.msnlg small{color:var(--dim);margin-right:4px}.msnlate{color:var(--bad)}.msntoday{color:var(--ok)}#msnGoal{width:100%;box-sizing:border-box;margin:8px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--glass);color:var(--txt);font:inherit;resize:vertical}";
+    D.head.appendChild(st); D.addEventListener("click", onClick);
+    setTimeout(function () { redraw(); runDaily(); }, 1600);
+    setInterval(function () { if (!D.hidden) runDaily(); }, 20 * 60 * 1000);
+    D.addEventListener("visibilitychange", function () { if (!D.hidden) { redraw(); runDaily(); } });
+  }
+  async function runDaily() { var l = active(); for (var i = 0; i < l.length; i++) { try { await check(l[i], false); } catch (e) {} } }
+  W.MSN = { create: create, check: check, db: function () { return db; }, pace: pace, progress: progress };
+  if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
 </body>
