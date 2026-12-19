@@ -1497,7 +1497,7 @@ const DEFAULTS = {
   b44_token: "", b44_watch: "0", b44_every: "2", b44_speak: "1", b44_ask: "1", b44_confirm: "0", b44_tr: "direct",
   notify_on: "1", notify_sound: "1", notify_vib: "1", notify_title: "1", notify_sys: "0", notify_always: "0", stt_sens: "7",
  
-  write_anim: "suave", verify_on: "0", verify_fix: "0", quality_mode: "fast", pers_swear: "1", srv_on: "0", srv_url: "", srv_token: "", srv_ai: "0", srv_img: "0", srv_store: "0", img_size: "auto", img_quality: "auto", img_bg: "auto", img_confirm: "0", openai_key: "", openai_model: "", img_daily: "40", img_provider: "free", write_speed: "2",
+  write_anim: "suave", verify_on: "0", verify_fix: "0", quality_mode: "balanced", pers_swear: "1", srv_on: "0", srv_url: "", srv_token: "", srv_ai: "0", srv_img: "0", srv_store: "0", img_size: "auto", img_quality: "auto", img_bg: "auto", img_confirm: "0", openai_key: "", openai_model: "", img_daily: "40", img_provider: "free", write_speed: "2",
   voice_fb: "0", gem_voice: "Charon", gem_voice_custom: "", gem_style: "ágil e direto, falando rápido e com pausas bem curtas", v_rate: "1",
   g_url: "", g_pass: "", g_sheet: "", g_ok: "0", s_cat: "look", jarvis_bar: "1"
 };
@@ -1942,7 +1942,8 @@ function modelOrder(fast) {
   else if (!pref && fast) { const i = list.findIndex(m => /lite/i.test(m)); if (i > 0) list.unshift(list.splice(i, 1)[0]); }
   const ok = LS.get("jarvis_model_ok", ""); if (!pref && !fast && ok && list.includes(ok) && !/lite/i.test(ok)) list.unshift(list.splice(list.indexOf(ok), 1)[0]);   /* começa pelo que funcionou da última vez */
   const bad = LS.json("bad_models", {}), now = Date.now(), isBad = m => bad[m] && now - bad[m] < 3600000;                                        /* modelo que deu 404 vai para o fim por 1 h */
-  return list.filter(m => !isBad(m)).concat(list.filter(isBad));
+  const slow = LS.json("slow_models", {}), isSlow = m => slow[m] && now - slow[m] < 600000, okL = list.filter(m => !isBad(m));
+  return okL.filter(m => !isSlow(m)).concat(okL.filter(isSlow), list.filter(isBad));
 }
 
 function normalizeTurns(turns, system) {
@@ -1977,7 +1978,7 @@ function mergeSearch(gm) {
   if (cur.queries.length || cur.sources.length) lastSearch = cur;
 }
 const searchBlocked = m => (LS.json("search_off", {})[m] || 0) > Date.now();
-function blockSearch(m, ms) { const o = LS.json("search_off", {}); o[m] = Date.now() + ms; LS.set("search_off", JSON.stringify(o)); try { toast("🔎 A pesquisa na web falhou no modelo " + m + " (limite ou erro do Gemini). Respondendo sem ela por " + Math.round(ms / 60000) + " min. Abra CENTRAL WR → Pesquisa para testar e reativar.", 9000); } catch (e) {} }
+function blockSearch(m, ms, quiet) { const o = LS.json("search_off", {}); o[m] = Date.now() + ms; LS.set("search_off", JSON.stringify(o)); if (!quiet) try { toast("🔎 A pesquisa na web falhou no modelo " + m + " (limite ou erro do Gemini). Respondendo sem ela por " + Math.round(ms / 60000) + " min. Abra CENTRAL WR → Pesquisa para testar e reativar.", 9000); } catch (e) {} }
 
 /* Formas de pedir "pense pouco" (cada família de modelo aceita uma): o app testa em ordem e lembra a que funciona */
 const THINK_VARIANTS = [{ thinkingLevel: "minimal" }, { thinkingLevel: "low" }, { thinkingBudget: 0 }];
@@ -2009,11 +2010,13 @@ async function callAI(turns, system, opts) {
   if (instruction) basePayload.systemInstruction = { parts: [{ text: instruction }] };
   const wantSearch = opts.search !== false && cfg("web_search") !== "0" && !opts.code && !(opts.urls && opts.urls.length);
   Diag.cur && (Diag.cur.promptChars = (instruction || "").length);
+  let curPass = "plain";
   const build = (tv, s, drop) => {
     const p = JSON.parse(JSON.stringify(basePayload));
     if (opts.fast) p.generationConfig.maxOutputTokens = opts.maxTokens || 600;
     if (tv) p.generationConfig.thinkingConfig = tv;
     if (!drop && opts.code) p.tools = [{ code_execution: {} }]; else if (!drop && opts.urls && opts.urls.length) p.tools = [{ url_context: {} }]; else if (s) p.tools = [{ google_search: {} }];
+    if (wantSearch && !s && curPass === "plain") { const sn = "\n\n[AVISO DO APP: a pesquisa na web FALHOU agora. Não afirme preços, notícias, cotações ou fatos atuais como se tivesse pesquisado: responda só o que você sabe com segurança e diga em uma frase que não conseguiu pesquisar agora.]"; if (p.systemInstruction) p.systemInstruction.parts[0].text += sn; else p.systemInstruction = { parts: [{ text: sn.trim() }] }; }
     return p;
   };
   const post = async (model, tv, s, drop) => {
@@ -2031,12 +2034,15 @@ async function callAI(turns, system, opts) {
   };
 
   let lastError = new Error("Nenhum modelo conseguiu responder.");
-  for (const model of modelOrder(opts.fast)) {
+  const passes = wantSearch ? ["web", "plain"] : ["plain"]; let webWhy = "";
+  for (const pass of passes) {
+  curPass = pass;
+  const ml0 = modelOrder(opts.fast), ml1 = ml0.filter(m => !searchBlocked(m)).slice(0, 2), mlist = pass === "web" ? (ml1.length ? ml1 : ml0.slice(0, 1)) : ml0;
+  for (const model of mlist) {
     try {
-      const useS = wantSearch && !searchBlocked(model), vs = opts.deep ? (LS.json("deep_off", {})[model] ? [null] : [{ thinkingLevel: "high" }, null]) : ((opts.fast || opts.think) ? thinkOrder(model, opts.fast ? "" : "low") : [null]);
+      const useS = pass === "web", vs = opts.deep ? (LS.json("deep_off", {})[model] ? [null] : [{ thinkingLevel: "high" }, null]) : ((opts.fast || opts.think) ? (opts.think === "mid" && !opts.fast && !LS.json("mid_off", {})[model] ? [{ thinkingLevel: "medium" }].concat(thinkOrder(model, "low")) : thinkOrder(model, opts.fast ? "" : "low")) : [null]);
       const cands = [], add = (t, sr, dr) => { if (!cands.some(c => sameThink(c[0], t) && c[1] === sr && !!c[2] === !!dr)) cands.push([t, sr, !!dr]); };
       vs.forEach(t => add(t, useS));
-      if (useS) vs.forEach(t => add(t, false));
       if (opts.code || (opts.urls && opts.urls.length)) vs.forEach(t => add(t, false, true));      /* último recurso: responde sem a ferramenta de código/links */
       let res = null, failed0 = 0, won = -1;
       for (let i = 0; i < cands.length; i++) {
@@ -2049,7 +2055,8 @@ async function callAI(turns, system, opts) {
       const { r, data } = res;
       if (won > 0 && opts.deep && !cands[won][0] && cands[0][0]) { const dof = LS.json("deep_off", {}); dof[model] = 1; LS.set("deep_off", JSON.stringify(dof)); }
       if (won > 0) {                                                /* funcionou numa forma diferente da primeira: lembra */
-        if ((opts.fast || opts.think) && !sameThink(cands[won][0], cands[0][0]) && !cands[won][2]) rememberThink(model, cands[won][0]);
+        if (opts.think === "mid" && cands[0][0] && cands[0][0].thinkingLevel === "medium" && !sameThink(cands[won][0], cands[0][0])) { const mo = LS.json("mid_off", {}); mo[model] = 1; LS.set("mid_off", JSON.stringify(mo)); }
+        else if ((opts.fast || opts.think) && !sameThink(cands[won][0], cands[0][0]) && !cands[won][2]) rememberThink(model, cands[won][0]);
         if (useS && !cands[won][1]) blockSearch(model, failed0 === 429 ? 10 * 60 * 1000 : 6 * 3600 * 1000);
       }
       if (!r.ok) throw Object.assign(new Error((data.error && data.error.message) || "HTTP " + r.status), { code: "http", status: r.status });
@@ -2074,14 +2081,20 @@ async function callAI(turns, system, opts) {
       mergeSearch(cand && cand.groundingMetadata);
       App.lastCall = { model, images: countImages(contents), usage: data.usageMetadata || null, exec, aborted: !!data.aborted, partial: !!data.partial, toolDropped: (cands[won] && cands[won][2]) ? (opts.code ? "code" : "url") : "" };
       LS.set("jarvis_model_ok", model);
+      try { const sm = LS.json("slow_models", {}); if (sm[model]) { delete sm[model]; LS.set("slow_models", JSON.stringify(sm)); } } catch (e) {}
+      if (pass === "web") { try { const so = LS.json("search_off", {}); if (so[model]) { delete so[model]; LS.set("search_off", JSON.stringify(so)); } } catch (e) {} }
       return finalText;
     } catch (e) {
       lastError = e;
-      console.error("[Gemini] falha em " + model + ":", e);
+      console.error("[Gemini] falha em " + model + (pass === "web" ? " (com pesquisa)" : "") + ":", e);
+      if (pass === "web") { webWhy = String(e.status || e.code || "erro"); if (e.code === "aborted" || e.status === 401 || e.status === 403) throw e; blockSearch(model, e.status === 429 ? 3 * 60 * 1000 : 10 * 60 * 1000, true); try { Think.step("Pesquisa demorou; seguindo sem ela…"); } catch (x) {} if (e.code === "timeout") break; continue; }
       if (e.status === 404) { const bad = LS.json("bad_models", {}); bad[model] = Date.now(); LS.set("bad_models", JSON.stringify(bad)); }
+      else if (pass !== "web" && e.code !== "aborted" && e.code !== "empty" && ![400, 401, 403].includes(e.status)) { const sm = LS.json("slow_models", {}); sm[model] = Date.now(); LS.set("slow_models", JSON.stringify(sm)); }
       if ([400, 401, 403].includes(e.status) || e.code === "empty" || e.code === "aborted") throw e;
-      try { Think.step("Demorou ou falhou; tentando outro modelo…"); } catch (x) {}
+      try { Think.step("Ajustando o caminho…"); } catch (x) {}
     }
+  }
+  if (pass === "web") { try { toast("🔎 Não consegui pesquisar na web agora (" + webWhy + "). Vou responder sem pesquisa e avisar.", 6000); } catch (e) {} }
   }
   throw lastError;
 }
@@ -2173,11 +2186,11 @@ function buildSystem(o) {
     "Responda sempre em português do Brasil. Vá direto ao ponto: a primeira frase já traz a resposta. Organize em Markdown, no estilo dos melhores assistentes de 2026: títulos curtos (## ) só quando houver várias partes; listas e passos numerados; **negrito** só no essencial; TABELAS (| coluna | coluna |, com até 5 colunas, cabeçalhos curtos e só o valor nas células numéricas) para comparar itens ou mostrar dados como produtos, vendas, preços e horários; blocos de código para código. Use BLOCOS DE DESTAQUE quando ajudarem, como citação com marcador na primeira linha: '> [!DICA] texto' para dicas e atalhos, '> [!ATENCAO] texto' para riscos e cuidados, '> [!IMPORTANTE] texto' para o ponto-chave, '> [!NOTA] texto' para contexto extra, '> [!EXEMPLO] texto' para exemplos e '> [!RESUMO] texto' para fechar respostas longas em 1 ou 2 linhas (as linhas seguintes do bloco também começam com '> '). ESTILO VISUAL (igual ao ChatGPT, rico e fácil de ler): em toda resposta com conteúdo (ideias, planos, explicações, listas, comparações, estratégias, passo a passo) capriche na apresentação. Abra com UMA frase de resposta direta, com emoji. Use títulos ## com emoji no começo (ex.: ## 🎯 Ideias, ## 🧪 Teste de realidade, ## 🚀 Por onde começar). Separe grandes seções com uma linha --- . Use **negrito** nos termos-chave e ==marca-texto== (dois sinais de igual de cada lado) nos 2 ou 3 trechos mais importantes de cada seção, como números, prazos e a sacada principal. Use emojis com bom gosto como marcadores visuais (um por título, por item ou por ideia; não encha cada frase). Use os BLOCOS DE DESTAQUE com contorno (> [!DICA], > [!ATENCAO], > [!IMPORTANTE], > [!EXEMPLO], > [!NOTA], > [!RESUMO]) de 2 a 4 vezes por resposta longa, por exemplo para a dica de ouro, o risco e o resumo final, e use TABELAS quando comparar opções. Termine respostas longas com um > [!RESUMO] curto. Só conversa casual e respostas de uma ou duas frases ficam sem títulos nem blocos, mas ainda assim com tom caloroso e um emoji quando combinar. Nunca responda seco e sem formatação: entregue com energia, clareza e visual.",
     mode.extra,
     "Agora é " + new Date().toLocaleString("pt-BR", { dateStyle: "full", timeStyle: "short" }) + ".",
-    "SECOND BRAIN DO USUÁRIO (o que você sabe sobre a vida dele; use só quando isso mudar a resposta, sem recitar fatos):\n" + (ctx.priv ? "(conversa privada: nenhuma nota é usada)" : Brain.asPromptFor(ctx.text, ctx.brand)),
+    "SECOND BRAIN DO USUÁRIO (a memória dele: LEIA ANTES de responder e aplique o que for relevante, como horários, preferências, metas, marca e rotina, sem pedir de novo o que já está aqui; não recite o que não ajuda):\n" + (ctx.priv ? "(conversa privada: nenhuma nota é usada)" : Brain.asPromptFor(ctx.text, ctx.brand)),
     live
       ? "MEMÓRIA VIVA (seja MUITO seletivo): a regra padrão é NÃO salvar nada. Só escreva [[SAVE:area|titulo|texto]] (area: metas, trabalho, projetos, financas, aprendizado, saude, relacoes, meta) em dois casos: (1) o usuário pediu para lembrar, anotar ou guardar algo; (2) ele contou um fato pessoal estável e importante, útil daqui a meses (pessoa próxima, meta de vida, trabalho, rotina fixa, projeto de longo prazo, preferência forte) que AINDA não está no Second Brain. Nunca salve: perguntas, pedidos de tarefa, textos, arquivos ou código enviados, opiniões e dúvidas do momento, humor do dia, planos de um dia, conversa casual, nada que já esteja no Second Brain, nem dados sensíveis (senhas, documentos, cartões). No máximo UMA linha [[SAVE]] por resposta, no fim; a maioria das respostas não deve ter nenhuma. Título com 1 ou 2 palavras e texto curto e factual. Só quando salvar, diga em meia frase o que guardou."
       : "NÃO use [[SAVE:...]] nesta conversa.",
-    cfg("web_search") !== "0" && !o.noWeb ? "PESQUISA NA INTERNET: você pode pesquisar na web em tempo real. Use quando a pergunta depender de informação atual ou recente (notícias, clima, preços, cotações, resultados de jogos, horários, eventos, 'hoje', 'agora', 'último') ou de fatos de que você não tem certeza. Não pesquise em conversa comum, opiniões ou quando a resposta já estiver no Second Brain. Responda com base no que encontrou, sem inventar." : (cfg("web_search") !== "0" ? "PESQUISA NA INTERNET: você TEM pesquisa na web (Google) neste app. Nunca diga que não tem acesso à internet nem que só tem o conhecimento interno do Gemini. Se o usuário pedir para pesquisar ou precisar de dado atual, pesquise e responda com o que achou." : ""),
+    cfg("web_search") !== "0" && !o.noWeb ? "PESQUISA NA INTERNET (ATIVA NESTA MENSAGEM): pesquise no Google ANTES de responder e baseie a resposta no que encontrou, dizendo de que site veio cada dado importante (preço, data, número). Não responda de memória preços, notícias, cotações ou fatos atuais. Se não achar, diga o que procurou e que não encontrou; nunca invente. Se a resposta já estiver no Second Brain ou nos dados da loja do usuário, use isso." : (cfg("web_search") !== "0" ? "PESQUISA NA INTERNET: você TEM pesquisa na web (Google) neste app. Nunca diga que não tem acesso à internet nem que só tem o conhecimento interno do Gemini. Se o usuário pedir para pesquisar ou precisar de dado atual, pesquise e responda com o que achou." : ""),
     googlePrompt(),
     imgPrompt(),
     b44Prompt(),
@@ -2234,10 +2247,12 @@ function googlePrompt() {
 /* Conversa com o Gemini e executa ações do Google até a resposta final.
    o.audio = a última mensagem do usuário é um áudio (o modelo ouve e responde de uma vez só). */
 const NEEDS_WEB = /not[ií]cia|[úu]ltimas|recente|cota[çc]|d[óo]lar|clima|previs[aã]o|placar|quanto (custa|est[aá])|quem (ganhou|[ée] o atual)|lan[çc]amento|202[5-9]|pesquis|busca|internet|http|procur|ach[ae] |encontr|compar(a|e|ar) (pre[çc]|valor)|pre[çc]o (do|da|de|dos|das) (mercado|concorr)|concorrente|onde (comprar|achar|encontrar)|vigia|na web|no google|ach[ae] (na|no) (internet|web|google)/i;
+const AUTO_WEB = /pre[çc]o d|valor d[eo]|comprar|tend[êe]ncia|lan[çc]ou|novidade|fornecedor|atacado|vale a pena|\bcusta\b|onde (achar|vende|encontro)|quanto (custa|sai|cobram)/i;
 function wantsWeb(turns) {
   const l = (turns || []).slice().reverse().find(x => x.role === "user");
   const s = l ? (l.content || (l.parts || []).map(p => p.text || "").join(" ")) : "";
-  return NEEDS_WEB.test(s);
+  if (NEEDS_WEB.test(s)) return true;
+  try { if (Call.on || s.trim().length < 14 || /```/.test(s) || isKarate(turns)) return false; return AUTO_WEB.test(s) && !ACT_INTENT.test(norm(s)); } catch (e) { return false; }
 }
 const ACT_INTENT = /instagram|\binsta\b|\bdms?\b|direct|seguidor|comentario|alcance|engajamento|planilha|\baba\b|\babas\b|sheet|loja|estoque|produto|pedido|venda|cliente|calculadora|catalogo|agenda|evento|compromisso|reuniao|e-?mail|gmail|caixa de entrada|base44|faturamento|lucro|receita|anota|margem|financ|precific|painel/;
 const SHEET_INTENT = /planilha|\baba\b|\babas\b|sheet|estoque|venda|faturamento|lucro|receita/;
@@ -2250,7 +2265,7 @@ async function converse(turns, o) {
   const recent = (turns || []).slice(-3).map(x => String(x.content || (x.parts || []).map(p => p.text || "").join(" "))).join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const _lu = (turns || []).slice().reverse().find(x => x.role === "user"), lastMsg = String(_lu ? (_lu.content || (_lu.parts || []).map(p => p.text || "").join(" ")) : "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const integ = !Call.on && !(o.ctx && o.ctx.video) && (gOn() || b44On() || Srv.storeOn() || (typeof finOn === "function" && finOn()) || (typeof igOn === "function" && igOn())) && !(window.trainerOn && window.trainerOn()) && (ACT_INTENT.test(lastMsg) || (lastMsg.length < 40 && ACT_INTENT.test(recent)));      /* pedido que mexe na planilha, na loja, na calculadora, na agenda ou no e-mail */
-  if (integ) { fast = false; think = true; }                                                      /* aqui precisão vale mais que velocidade: modelo completo e pouco "chute" */
+  if (integ) { fast = false; think = "mid"; }                                                      /* aqui precisão vale mais que velocidade: modelo completo e pouco "chute" */
   const deep = !Call.on && !!(o.ctx && o.ctx.brand) && String((o.ctx && o.ctx.text) || "").trim().length >= 12 && cfg("zenon_deep") === "1";
   if (deep) { fast = false; think = false; Think.step("Pensando a fundo na ZENON…"); Think.later("Analisando e calculando…", 4000); Think.later("Buscando ideias fora da caixa…", 9000); }
   const crit = deep && !integ && !o.audio && cfg("zenon_review") === "1";
@@ -5950,10 +5965,14 @@ function ctxAvoid(ctx) {
 /*V2-GLUE-START*/
 /* ===== Second Brain: só o que for pertinente ao assunto de agora ===== */
 Brain.asPromptFor = function (text, brand) {
-  const qt = V2.tokens(text), routine = new Set(["meta", "aprendizado", "saude"]);
+  const qt = V2.tokens(text), routine = new Set(["meta", "aprendizado", "saude"]), q = String(text || "");
   const brandy = n => /zenon|samuel|shopee|marca/i.test(n.title + " " + n.body);
-  const pick = this.notes.filter(n => (brandy(n) ? brand : false) || (!brandy(n) && (routine.has(n.area) || V2.overlap(qt, V2.tokens(n.title + " " + n.body)) > 0)) || V2.overlap(qt, V2.tokens(n.title + " " + n.body)) > 1).slice(0, 14);
-  const g = {}; pick.forEach(n => (g[n.area] = g[n.area] || []).push(n));
+  const rows = this.notes.map(n => {
+    let sc = 0; try { sc = JBusca.overlap(q, n.title) * 2 + JBusca.overlap(q, String(n.body || "").slice(0, 700)); } catch (e) { sc = V2.overlap(qt, V2.tokens(n.title + " " + n.body)) * 2; }
+    const by = brandy(n), rt = routine.has(n.area), keep = by ? (brand || sc >= 3) : (rt || sc >= 1);
+    return { n, k: keep ? sc + (by && brand ? 1.5 : 0) + (rt ? .3 : 0) : -1 };
+  }).filter(x => x.k >= 0).sort((a, b) => b.k - a.k).slice(0, 20);
+  const pick = rows.map(x => x.n), g = {}; pick.forEach(n => (g[n.area] = g[n.area] || []).push(n));
   let out = ""; Object.keys(AREA).forEach(k => { if (!g[k]) return; out += "\n[" + AREA[k].label.toUpperCase() + "]\n"; g[k].forEach(n => { out += "- " + n.title + ": " + n.body + "\n"; }); });
   return out || "(nada pertinente a este pedido)";
 };
@@ -6292,7 +6311,7 @@ function collectExec(parts) {
 async function streamPost(model, payload, key, opts) {
   const ctl = new AbortController(), ext = opts.signal;
   if (ext) { if (ext.aborted) ctl.abort(); else ext.addEventListener("abort", () => ctl.abort(), { once: true }); }
-  let timer; const arm = ms => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), ms); }; arm(opts.firstMs || (opts.think ? 40000 : (opts.search ? 28000 : 20000)));          /* sem nenhuma palavra em 30 s, desiste e usa o plano B */
+  let timer; const arm = ms => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), ms); }; arm(opts.firstMs || Math.max(opts.search ? 22000 : 0, opts.fast ? 12000 : (opts.think ? 32000 : 45000)));          /* sem nenhuma palavra em 30 s, desiste e usa o plano B */
   let r;
   try {
     r = Srv.aiOn()
@@ -6824,6 +6843,7 @@ const Research = {
 { if (LS.get("v7_migrated", "") !== "1") { if (LS.get("quality_mode", "") === "quality") LS.set("quality_mode", "balanced"); LS.set("v7_migrated", "1"); } }
 { if (LS.get("v14_read", "") !== "1") { try { if (parseInt(LS.get("ui_fs", "16"), 10) < 18) LS.set("ui_fs", "18"); if (/^(tech|elegant)$/.test(LS.get("ui_font", "system"))) LS.set("ui_font", "system"); if (LS.get("v13_size", "m") === "p") LS.set("v13_size", "m"); LS.set("v14_read", "1"); } catch (e) {} } }
 { if (LS.get("v8_migrated", "") !== "1") { LS.set("quality_mode", "fast"); LS.set("write_speed", "3"); LS.set("v8_migrated", "1"); } }
+{ if (LS.get("v18_quality", "") !== "1") { if (LS.get("quality_mode", "fast") === "fast") LS.set("quality_mode", "balanced"); LS.set("v18_quality", "1"); } }
 
 /*V4-START*/
 /* ============================================================================
@@ -7833,14 +7853,8 @@ const V9 = {
     for (const n of V9.match(text)) if (!V9.seen.has(n.id)) { V9.seen.add(n.id); G3.flash[n.id] = now + 4500; }
   },
   chips(row, text) {
-    const list = V9.match(text); V9.seen.clear(); if (!list.length || !row || !row.insertAdjacentElement) return;
-    const box = document.createElement("div"); box.className = "v9mem"; box.append("🧠 Lembrei de:");
-    list.forEach(n => {
-      G3.flash[n.id] = performance.now() + 4500;
-      const b = document.createElement("button"); b.type = "button"; b.style.setProperty("--c", (AREA[n.area] || AREA.meta).color);
-      const i = document.createElement("i"); b.append(i, n.title); b.title = "Abrir nota"; b.onclick = () => openEditor(n.id); box.append(b);
-    });
-    row.insertAdjacentElement("afterend", box);
+    const list = V9.match(text); V9.seen.clear();
+    list.forEach(n => { G3.flash[n.id] = performance.now() + 4500; });
   }
 };
 /* ===== v10: Super poderes (câmera ao vivo, agente, decisão, loja, cliente) ===== */
@@ -8641,7 +8655,8 @@ html.neon .fin-card,html.neon .fin-stat,html.neon .fin-item,html.neon .fin-seg{b
   var GROUPS = [
     "vermelh red rubi carmim", "pret black negr", "branc white offwhite gelo", "azul blue royal", "marinh navy", "verd green", "amarel yellow", "ros pink rosa", "rox lilas purple violet", "laranj orange",
     "cinz gray grey grafit chumb", "vinh bord marsal", "marrom brown caf", "bege nude are", "caqui khaki",
-    "camiset camis tshirt tee blus", "bone cap", "bermud short", "moletom hoodie cangur blusa", "regat machao", "calc pants", "jaquet jacket cortavent", "polo", "meia", "cueca boxer"
+    "camiset camis tshirt tee blus", "bone cap", "bermud short", "moletom hoodie cangur blusa", "regat machao", "calc pants", "jaquet jacket cortavent", "polo", "meia", "cueca boxer",
+    "medico dentista consulta doutor doutora exame clinica hospital", "compromisso agenda evento reuniao", "mercado compra compras feira supermercado", "treino treinar aula dojo academia"
   ];
   var SYN = {}; GROUPS.forEach(function (g, i) { g.split(" ").forEach(function (w) { SYN[stem(w)] = SYN[stem(w)] || []; SYN[stem(w)].push(i); }); });
   function sameGroup(a, b) { var x = SYN[a], y = SYN[b]; if (!x || !y) return false; for (var i = 0; i < x.length; i++) if (y.indexOf(x[i]) > -1) return true; return false; }
@@ -8727,7 +8742,12 @@ html.neon .fin-card,html.neon .fin-stat,html.neon .fin-item,html.neon .fin-seg{b
     return { amb: true, cands: r.slice(0, 6) };
   }
   function has(text, query, live) { if (!String(query || "").trim()) return true; return score(query, text, live).ok; }
-  W.JBusca = { fold: fold, toks: toks, score: score, search: search, nearest: nearest, pick: pick, has: has, stem: stem };
+  function overlap(query, text) {
+    var Q = toks(query).filter(function (w) { return !GEN[w] && w.length >= 3; }), P = prep(String(text || "")), hit = 0, seen = {};
+    Q.forEach(function (w) { var st = stem(w); if (seen[st]) return; seen[st] = 1; if (tokScore({ w: w, s: st, p: phon(st) }, P, false) >= .8) hit++; });
+    return hit;
+  }
+  W.JBusca = { overlap: overlap, fold: fold, toks: toks, score: score, search: search, nearest: nearest, pick: pick, has: has, stem: stem };
 })(window);
 </script>
 <script>
