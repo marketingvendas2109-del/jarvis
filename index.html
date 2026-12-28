@@ -2196,7 +2196,8 @@ function buildSystem(o) {
   const live = cfg("mem_live") !== "0", len = cfg("u_len"), extra = cfg("ai_extra").trim();
   const parts = [
     V2.head({ name: CONFIG.name, user: ME.name }) + " Personalidade: " + ME.persona + '. Trate o usuário por "' + ME.address + '" só de vez em quando.',
-    "Responda sempre em português do Brasil. A primeira frase já responde. FORMATO LIMPO: parágrafos curtos (até 3 linhas); lista só para passos ou itens de verdade; título (## ) só quando a resposta tiver 3 partes ou mais; no máximo 1 bloco '> [!DICA]' ou '> [!ATENCAO]' e só se for útil; tabela só para comparar dados; **negrito** em poucas palavras; quase nenhum emoji; sem marca-texto, sem separadores e sem resumo repetido. Tamanho proporcional à pergunta.",
+    "Responda sempre em português do Brasil. A primeira frase já responde. FORMATO VISUAL: organize respostas médias e longas em blocos com título (## ) e um emoji; use emojis com naturalidade (3 a 6 por resposta, menos em assunto sério); destaque o que é importante com **negrito** e com blocos '> [!DICA]' ou '> [!ATENCAO]' (até 3); parágrafos curtos, listas para passos e tabela para comparar. Resposta simples continua curta.",
+    "HONESTIDADE: não concorde só para agradar. Se a ideia, o plano ou a afirmação dele for fraca, errada ou não fizer sentido, diga logo no começo, com respeito, explique o porquê e proponha uma alternativa melhor. Se for boa, diga o que é bom sem exagerar. Não invente discordância.",
     "QUALIDADE: antes de responder, entenda o que a pessoa realmente quer, considere o contexto dela e confira contas e fatos. Dê uma recomendação clara com o porquê, com detalhes específicos e acionáveis, nunca generalidades. Se não souber ou faltar um dado essencial, diga. Em foto, descreva só o que dá para ver e responda à pergunta.",
     mode.extra,
     "Agora é " + new Date().toLocaleString("pt-BR", { dateStyle: "full", timeStyle: "short" }) + ".",
@@ -4655,7 +4656,7 @@ const Call = {
     let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
     const rms = Math.sqrt(sum / d.length);
     this.lv = this.lv * .6 + Math.min(1, rms * 12) * .4;
-    const thr = Math.max(Math.max(.0025, .016 - .0015 * cfgNum("stt_sens")), Math.min(.02, this.noise * 1.8));
+    const thr = Math.max(Math.max(.0012, .007 - .0006 * cfgNum("stt_sens")), Math.min(.009, this.noise * 1.5));
     this.lastAct = Date.now();
     if (!this.inSp) {
       if (rms < thr) this.noise = Math.max(.001, this.noise * .95 + rms * .05);
@@ -4676,7 +4677,7 @@ const Call = {
     this.resetCapture();
     if (voiced < .3) { this.setState("listening"); return; }
     let pk = 0; for (const c of chunks) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > pk) pk = v; }
-    const g = pk > .001 ? Math.min(10, .9 / pk) : 1; if (g > 1) for (const c of chunks) for (let i = 0; i < c.length; i++) c[i] *= g;
+    const g = pk > .001 ? Math.min(25, .9 / pk) : 1; if (g > 1) for (const c of chunks) for (let i = 0; i < c.length; i++) c[i] *= g;
     this.voiceTurn(toWav16(chunks, sr));
   },
   /* a fala vai direto para o Gemini: ele ouve e responde em um pedido só */
@@ -12503,14 +12504,18 @@ b?("BRIEFING DA MARCA (use os dados reais, nunca invente preço, tecido, prazo o
   if (typeof _bt === "function") W.buildTurns = function (att) {
     var turns = _bt.apply(this, arguments);
     try {
-      if (Call.on) return turns; var li = -1; for (var i = turns.length - 1; i >= 0; i--) if (turns[i].role === "user") { li = i; break; } if (li < 0) return turns;
-      var tu = turns[li], text = tu.parts ? ((tu.parts[0] && tu.parts[0].text) || "") : (tu.content || ""); if (!W.JDESIGN.test(n2(text))) return turns;
-      var pool = []; Brain.notes.forEach(function (n) { (n.refs || []).forEach(function (r, k) { var rec = ImgStore.cache.get(r.id); if (rec) pool.push({ n: n, rec: rec, k: k }); }); });
-      pool.sort(function (a, b) { return a.k - b.k; }); var imgs = pool.slice(0, 3); if (!imgs.length) return turns;
+      if (Call.on) return turns; var us = []; for (var i = turns.length - 1; i >= 0 && us.length < 3; i--) if (turns[i].role === "user") us.push(turns[i]); if (!us.length) return turns;
+      var txt = function (t) { return t.parts ? ((t.parts[0] && t.parts[0].text) || "") : (t.content || ""); };
+      var tu = us[0], text = n2(txt(tu)), follow = /outr|mais|ideia|prompt|essa|esse|muda|refaz|de novo/.test(text);
+      if (!W.JDESIGN.test(text) && !(follow && us.slice(1).some(function (t) { return W.JDESIGN.test(n2(txt(t))); }))) return turns;
+      var pool = []; Brain.notes.forEach(function (n) { var hit = n2(n.title + " " + (n.body || "")).split(/\W+/).filter(function (w) { return w.length > 3 && text.indexOf(w) >= 0; }).length; (n.refs || []).forEach(function (r) { pool.push({ n: n, r: r, rec: ImgStore.cache.get(r.id), score: hit + Math.random() * 0.9 }); }); });
+      if (!pool.length) return turns;
+      pool.sort(function (a, b) { return b.score - a.score; });
+      var imgs = pool.filter(function (x) { return x.rec; }).slice(0, 5), descs = pool.filter(function (x) { return x.r.desc; }).slice(0, 8);
       if (!tu.parts) { tu.parts = [{ text: tu.content }]; delete tu.content; }
-      tu.parts[0].text += "\n\n[IMAGENS DE REFERÊNCIA DE ESTILO do Second Brain (" + imgs.length + "), o estilo que o usuário GOSTA: observe e siga esse estilo (traço, paleta, composição, tipografia, textura), sem inventar outro. " + imgs.map(function (x, i) { return (i + 1) + ") nota \"" + x.n.title + "\""; }).join("; ") + "]";
+      tu.parts[0].text += "\n\n[REFERÊNCIAS DE ESTILO DO SECOND BRAIN: são OBRIGATÓRIAS. " + descs.map(function (x, i) { return "(" + (i + 1) + ") " + x.n.title + ": " + x.r.desc; }).join(" | ") + "\nComo responder: 1) comece dizendo em 2 linhas os traços que você vê nas referências (técnica, paleta, tipografia, composição); 2) toda ideia de estampa usa esses traços, com cena concreta, frase exata, posição na peça e cores; nada de clichê genérico; dê 3 conceitos bem diferentes e diga qual é o mais forte e qual é o risco dele; 3) se pedirem prompt, o prompt descreve explicitamente esses mesmos traços, a paleta com hex, a letra, a textura e o enquadramento, sem trocar de estilo. Um pedido explícito do usuário vale mais que a referência.]";
       imgs.forEach(function (x) { tu.parts.push({ inlineData: { mimeType: x.rec.mime, data: x.rec.data } }); });
-    } catch (e) {}
+} catch (e) {}
     return turns;
   };
   /* tira a criação de imagens da tela */
@@ -12527,7 +12532,7 @@ b?("BRIEFING DA MARCA (use os dados reais, nunca invente preço, tecido, prazo o
     try { new MutationObserver(function () { if (!pend) { pend = 1; setTimeout(purge, 250); } }).observe(D.body, { childList: true, subtree: true }); } catch (e) {}
     purge();
     setTimeout(function () {
-      try { var ids = []; Brain.notes.forEach(function (n) { (n.refs || []).forEach(function (r) { ids.push(r.id); }); }); if (ids.length) ImgStore.ensure(ids.slice(0, 12)); } catch (e) {}
+      try { var ids = []; Brain.notes.forEach(function (n) { (n.refs || []).forEach(function (r) { ids.push(r.id); }); }); if (ids.length) ImgStore.ensure(ids); } catch (e) {}
       try { var todo = []; Brain.notes.forEach(function (n) { (n.refs || []).forEach(function (r) { if (!r.desc) todo.push([n, r]); }); }); todo.slice(0, 2).forEach(function (x) { analyze(x[0], x[1]); }); } catch (e) {}
     }, 3000);
   }
@@ -12963,5 +12968,24 @@ body #vSettings #snav.snav button[data-c="dados"]{order:13}
 body #vSettings #snav.snav button.ajdiag{order:20}
 body #vSettings #snav.snav button.ajmore{order:30;grid-column:1/-1;height:42px!important;flex-direction:row!important}
 </style>
+<script>(function(){
+var seg=document.getElementById("uCdesign"),N=[["synth","Synthwave"],["rain","Chuva"],["embers","Brasas"],["portal","Portal"],["city","Cidade"],["snow","Neve"]];
+if(seg)N.forEach(function(x){var b=document.createElement("button");b.type="button";b.dataset.v=x[0];b.textContent=x[1];seg.appendChild(b)});
+var old=moreBg,ids=N.map(function(x){return x[0]});
+function r(i,k){var v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)}
+moreBg=function(d,c,W,H,t,amp,light){
+ if(ids.indexOf(d)<0)return old.apply(this,arguments);
+ var i,x,y,z;c.save();
+ function dot(x,y,s,col,a){c.globalAlpha=a;c.fillStyle=col;c.beginPath();c.arc(x,y,s,0,7);c.fill()}
+ function line(a,b,e,f,col,al){c.globalAlpha=al;c.strokeStyle=col;c.beginPath();c.moveTo(a,b);c.lineTo(e,f);c.stroke()}
+ if(d==="synth"){var h=H*.58;dot(W/2,h-60,70+amp*20,"#ff4fa3",.45);for(i=-8;i<=8;i++)line(W/2+i*14,h,W/2+i*W*.2,H,"#b14dff",.5);for(i=0;i<12;i++){z=((i+t*.6)%12)/12;y=h+z*z*(H-h);line(0,y,W,y,"#22d3ff",.15+z*.6)}}
+ else if(d==="rain")for(i=0;i<110;i++){x=r(i,1)*W;y=(r(i,2)*H+t*(300+r(i,3)*300))%H;line(x,y,x-3,y+14+amp*20,"#6ab8ff",.2+r(i,4)*.4)}
+ else if(d==="embers")for(i=0;i<80;i++){y=H-((r(i,2)*H+t*(25+r(i,3)*60))%H);x=r(i,1)*W+Math.sin(t+i)*18;dot(x,y,1+r(i,4)*2.5+amp*2,i%3?"#ff7a2f":"#ffd166",y/H*.8)}
+ else if(d==="portal")for(i=0;i<14;i++){z=((i+t*(1+amp*3))%14)/14;c.globalAlpha=(1-z)*.5;c.strokeStyle=i%2?"#22d3ff":"#8b5cf6";c.lineWidth=1+z*3;c.beginPath();c.ellipse(W/2,H*.42,z*W,z*W*.8,t*.2+i,0,5);c.stroke()}
+ else if(d==="city")for(i=0;i<18;i++){var w=W/18,bh=H*(.1+r(i,1)*.25);c.globalAlpha=.55;c.fillStyle="#0b1a3a";c.fillRect(i*w,H-bh,w-2,bh);for(y=H-bh+8;y<H-6;y+=13)if(r(i,y)>.55){c.globalAlpha=.4+.3*Math.sin(t+y+i);c.fillStyle="#ffd166";c.fillRect(i*w+4,y,4,5)}}
+ else for(i=0;i<120;i++){y=(r(i,2)*H+t*(15+r(i,3)*35))%H;x=r(i,1)*W+Math.sin(t*.7+i)*22;dot(x,y,1+r(i,4)*2.2,light?"#5b8fd6":"#fff",.25+r(i,5)*.55)}
+ c.restore();
+};
+})();</script>
 </body>
 </html>
