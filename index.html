@@ -2544,7 +2544,7 @@ const Chats = {
     c.ts = Date.now();
     this.save(); renderSide();
   },
-  title(x) { const u = x.log.find(m => m.role === "user"); return (x.priv ? "🔒 " : "") + (u ? u.content.replace(/\s+/g, " ").slice(0, 28) : x.priv ? "Conversa privada" : "Nova conversa"); },
+  title(x) { if (x.name) return (x.priv ? "🔒 " : "") + x.name; const u = x.log.find(m => m.role === "user"); return (x.priv ? "🔒 " : "") + (u ? u.content.replace(/\s+/g, " ").slice(0, 28) : x.priv ? "Conversa privada" : "Nova conversa"); },
   recent() { return this.list.slice().sort((a, b) => b.ts - a.ts); }
 };
 
@@ -4636,7 +4636,7 @@ const Call = {
     this.src = this.ctx.createMediaStreamSource(this.stream);
     this.proc = this.ctx.createScriptProcessor(4096, 1, 1);
     this.mute = this.ctx.createGain(); this.mute.gain.value = 0;
-    this.src.connect(this.proc); this.proc.connect(this.mute); this.mute.connect(this.ctx.destination);
+    const hp = this.ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 180; this.hist = []; this.src.connect(hp); hp.connect(this.proc); this.proc.connect(this.mute); this.mute.connect(this.ctx.destination);
     this.proc.onaudioprocess = e => this.onFrame(e);
     this.resetCapture();
   },
@@ -4656,20 +4656,24 @@ const Call = {
     let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
     const rms = Math.sqrt(sum / d.length);
     this.lv = this.lv * .6 + Math.min(1, rms * 12) * .4;
-    const thr = Math.max(Math.max(.0012, .007 - .0006 * cfgNum("stt_sens")), Math.min(.009, this.noise * 1.5));
+    /* piso de ruído: nível típico dos últimos ~3 s fora da fala (ventilador entra aqui) */
+    const H = this.hist || (this.hist = []), base = Math.max(.0015, .008 - .0007 * cfgNum("stt_sens")), mult = ({ quieto: 1.7, normal: 2.3, ruido: 3.4 })[LS.get("zen_env", "normal")] || 2.3;
+    if (!this.inSp) { H.push(rms); if (H.length > 36) H.shift(); }
+    const so = H.slice().sort((x, y) => x - y); this.noise = so[Math.floor(so.length * .5)] || .002;
+    const thr = Math.max(base, this.noise * mult);
     this.lastAct = Date.now();
     if (!this.inSp) {
-      if (rms < thr) this.noise = Math.max(.001, this.noise * .95 + rms * .05);
       this.pre.push(new Float32Array(d)); if (this.pre.length > 9) this.pre.shift();
-      if (rms > thr) {
-        if (++this.hits >= 2) { this.cancelIdle(); this.inSp = true; this.buf = this.pre.slice(); this.pre = []; this.sil = 0; this.t0 = Date.now(); $("cStatus").textContent = "OUVINDO VOCÊ..."; }
+      if (H.length >= 8 && rms > thr) {
+        if (++this.hits >= 2) { this.cancelIdle(); this.inSp = true; H.splice(-2); this.peak = rms; this.buf = this.pre.slice(); this.pre = []; this.sil = 0; this.t0 = Date.now(); $("cStatus").textContent = "OUVINDO VOCÊ..."; }
       } else this.hits = 0;
       return;
     }
     this.buf.push(new Float32Array(d));
     this.orb.energy = Math.min(1.5, rms * 14);
-    if (rms > thr * .55) this.sil = 0; else this.sil += d.length / sr;
-    if (this.sil >= Math.max(1.6, cfgNum("stt_sil")) || Date.now() - this.t0 > 60000) this.finishCapture();
+    this.peak = Math.max(this.peak || 0, rms);
+    if (rms > Math.max(base * .7, this.noise * (1 + (mult - 1) * .45), this.peak * .12)) this.sil = 0; else this.sil += d.length / sr;
+    if (this.sil >= Math.max(1.1, cfgNum("stt_sil")) || Date.now() - this.t0 > 30000) this.finishCapture();
   },
   finishCapture() {
     if (!this.inSp) return;
@@ -9744,7 +9748,7 @@ const TPLS = {"nf": "data:image/webp;base64,UklGRhTnAABXRUJQVlA4TAfnAAAv/cSPERFZ
   function hex(c) { const v = parseInt(String(c).replace("#", ""), 16) || 0; return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }
   function htOpts(src, Wo, Ho, Wr) {
     const h = S.ht, s = Wo / Wr, cs = Math.max(2, 300 / Math.max(5, h.lpi) * s);
-    return { W: Wo, H: Ho, cs, ang: (h.mode === "d" ? 45 : 15) * Math.PI / 180, vint: h.mode === "v", off: h.int / 200, thr: h.thr / 100, gam: 1 + h.lev / 40, mx: 1 - h.lev / 100 * 0.35, solid: !!h.solid, col: hex(h.col), m: buildMap(src, Wo, Ho, cs), shape: h.shape || "dot", white: !!h.white, keep: (h.keep == null ? 70 : h.keep) / 100, px: src.getContext("2d").getImageData(0, 0, src.width, src.height) };
+    return { W: Wo, H: Ho, cs, ang: (h.mode === "d" ? 45 : 15) * Math.PI / 180, vint: h.mode === "v", off: h.int / 200, thr: h.thr / 100, gam: 1 + h.lev / 40, mx: 1 - h.lev / 100 * 0.35, solid: !!h.solid, col: hex(h.col), m: buildMap(src, Wo, Ho, cs), shape: h.shape || "dot", white: h.rm === "white", cut: 0.06 + h.tol / 250, keep: (h.keep == null ? 70 : h.keep) / 100, px: src.getContext("2d").getImageData(0, 0, src.width, src.height) };
   }
   function htRegion(o, x0, y0, w, n, out) {
     const cs = o.cs, ca = Math.cos(o.ang), sa = Math.sin(o.ang), M = o.m, mw = M.w, mh = M.h, kx = mw / o.W, ky = mh / o.H;
@@ -9785,15 +9789,17 @@ const TPLS = {"nf": "data:image/webp;base64,UklGRhTnAABXRUJQVlA4TAfnAAAv/cSPERFZ
           if (grit) a = 0;
         }
         let pr = R, pg = G, pb = B;
-        if (o.keep < 1) { /* áreas fortes continuam sólidas e com todo o detalhe */
+        if (o.keep < 1 || o.white) { /* áreas fortes continuam sólidas e com todo o detalhe */
           const S0 = o.px, sd = S0.data, fx = Math.max(0, Math.min(S0.width - 1.001, X * S0.width / o.W - 0.5)), fy = Math.max(0, Math.min(S0.height - 1.001, Y * S0.height / o.H - 0.5));
           const ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy; let sa = 0, sr = 0, sg = 0, sb = 0;
           for (let q = 0; q < 4; q++) { const qx = q & 1, qy = q >> 1, k = (Math.min(S0.height - 1, iy + qy) * S0.width + Math.min(S0.width - 1, ix + qx)) * 4, wg = (qx ? tx : 1 - tx) * (qy ? ty : 1 - ty), al = sd[k + 3] / 255 * wg; sa += al; sr += sd[k] * al; sg += sd[k + 1] * al; sb += sd[k + 2] * al; }
+          if (o.white && sa <= 0.01) a = 0;
           if (sa > 0.01) {
             sr /= sa; sg /= sa; sb /= sa;
             const tn = o.white ? 1 - Math.min(sr, sg, sb) / 255 : Math.max(sr, sg, sb) / 255; if (o.white && tn > 0.004) { const un = q => Math.max(0, Math.min(255, (q - 255 * (1 - tn)) / tn)); sr = un(sr); sg = un(sg); sb = un(sb); }
             let t = (tn + o.off - (o.keep - 0.22)) / 0.3; t = Math.max(0, Math.min(1, t)); t = t * t * (3 - 2 * t);
-            if (sa * t > a) { a = sa * t; pr = o.solid ? o.col[0] : sr; pg = o.solid ? o.col[1] : sg; pb = o.solid ? o.col[2] : sb; }
+            if (o.white && tn < o.cut) a = 0;
+            else if (o.keep < 1 && sa * t > a) { a = sa * t; pr = o.solid ? o.col[0] : sr; pg = o.solid ? o.col[1] : sg; pb = o.solid ? o.col[2] : sb; }
           }
         }
         if (a <= 0) continue;
@@ -9815,7 +9821,7 @@ const TPLS = {"nf": "data:image/webp;base64,UklGRhTnAABXRUJQVlA4TAfnAAAv/cSPERFZ
     }
     $("htDim").textContent = "Arquivo final: " + Wr + " × " + Hr + " px (" + f1(S.ht.w) + " × " + f1(S.ht.w * htSrc.height / htSrc.width) + " cm a 300 DPI)";
   }
-  function htProc() { if (!htSrc) return; const r = removeBg(htSrc, S.ht.rm, S.ht.tol, S.ht.inn); htWork = r.cv; mapC = null; $("htRmInfo").innerHTML = r.msg; htDraw(); }
+  function htProc() { if (!htSrc) return; const r = removeBg(htSrc, S.ht.rm === "white" ? "none" : S.ht.rm, S.ht.tol, S.ht.inn); htWork = r.cv; mapC = null; $("htRmInfo").innerHTML = r.msg; htDraw(); }
   async function expHt() {
     if (busy || !htSrc) return; const { Wr, Hr } = htDims(); if (Wr * Hr > 220e6) { toastS("Tamanho grande demais. Reduza a largura da estampa.", 3600); return; }
     busy = true; const btn = $("htGo"); btn.disabled = true; clearDl("htDl");
@@ -9842,7 +9848,7 @@ const TPLS = {"nf": "data:image/webp;base64,UklGRhTnAABXRUJQVlA4TAfnAAAv/cSPERFZ
   function build() {
     if (S.ht.keep == null) S.ht.keep = 70;
     root = document.createElement("div"); root.id = "ftRoot";
-    root.addEventListener("change", e => { if (e.target.id === "htWhite") { const on = e.target.checked; S.ht.white = on ? 1 : 0; if (on) { S.ht.bg = "#ffffff"; S.ht.rm = "none"; if (S.ht.col === "#ffffff") S.ht.col = "#000000"; } else { S.ht.bg = "#111111"; S.ht.rm = "black"; if (S.ht.col === "#000000") S.ht.col = "#ffffff"; } const c = root.querySelector('[data-k="ht.col"]'); if (c) c.value = S.ht.col; const chip = root.querySelector('#htRm [data-v="' + S.ht.rm + '"]'); if (chip) chip.click(); htDraw(); } if (e.target.id === "htShape") { S.ht.shape = e.target.value; try { localStorage.setItem("zen_ht_shape", S.ht.shape); } catch (x) {} htDraw(); } });
+    root.addEventListener("change", e => { if (e.target.id === "htShape") { S.ht.shape = e.target.value; try { localStorage.setItem("zen_ht_shape", S.ht.shape); } catch (x) {} htDraw(); } });
     try { S.ht.shape = localStorage.getItem("zen_ht_shape") || S.ht.shape; } catch (x) {}
     root.innerHTML = chips("ftTabs", [["tool", "mock", "Mockup"], ["tool", "dtf", "DTF"], ["tool", "cost", "Custo"], ["tool", "ht", "Half Tone"], ["tool", "ad", "Anúncio"], ["tool", "plan", "Conteúdo"]]) +
       '<section data-p="dtf"><div class="fin-card"><h3>Otimizador de DTF</h3><div class="fin-sub" style="margin:-4px 0 14px">Organiza várias estampas em um único arquivo, preenchendo os espaços vazios, e gera o PNG para o fornecedor.</div>' +
@@ -9854,8 +9860,8 @@ const TPLS = {"nf": "data:image/webp;base64,UklGRhTnAABXRUJQVlA4TAfnAAAv/cSPERFZ
       '<section data-p="cost" hidden><div class="fin-card"><h3>Custo por Estampa</h3><div class="fin-sub" style="margin:-4px 0 14px">Calcula quanto cada estampa custa na peça final, pelo valor pago no metro da impressão.</div><div class="fin-two">' + fld("Valor pago no metro", "pm", "R$") + fld("Largura do rolo", "roll", "cm") + '</div>' +
       '<div class="fin-sub" style="margin:2px 0 8px"><b>Frente</b></div><div class="fin-two">' + fld("Largura", "cost.fw", "cm") + fld("Altura", "cost.fh", "cm") + '</div><div class="fin-sub" style="margin:2px 0 8px"><b>Costas</b> (deixe 0 se não tiver)</div><div class="fin-two">' + fld("Largura", "cost.bw", "cm") + fld("Altura", "cost.bh", "cm") + "</div>" + fld("Aproveitamento do rolo (100% = sem perda)", "cost.eff", "%") + '</div><div id="costOut"></div></section>' +
       '<section data-p="ht" hidden><div class="fin-card"><h3>Aplicador de Half Tone</h3><div class="fin-sub" style="margin:-4px 0 14px">Aplica retículas para suavizar a estampa em peças escuras e baixa o PNG em 300 DPI.</div><label class="fin-btn block" for="htFile" style="cursor:pointer">Subir a arte</label><input type="file" id="htFile" accept="image/*" style="display:none"><div class="fin-sub" id="htInfo" style="margin-top:10px">PNG com fundo transparente funciona melhor.</div></div>' +
-      '<div class="fin-card" id="htCtl" hidden><h3>Ajustes</h3>' + '<div class="fin-sub" style="margin:0 0 8px"><b>1. Remover fundo</b></div>' + chips("htRm", [["rm", "black", "Tirar o preto"], ["rm", "auto", "Fundo (auto)"], ["rm", "none", "Nenhum"]]) + sld("Tolerância do fundo", "ht.tol", 0, 45) + '<label class="fin-sw"><span>Tirar pretos de dentro também<small>Deixa a estampa mais leve (o preto vira a cor da peça)</small></span><input type="checkbox" data-k="ht.inn"' + (S.ht.inn ? " checked" : "") + '></label><div class="fin-sub" id="htRmInfo" style="margin:8px 0 16px"></div><div class="fin-sub" style="margin:0 0 8px"><b>2. Half tone</b></div>' + chips("htMode", [["mode", "d", "Peça escura detalhe"], ["mode", "v", "Peça escura vintage"]]) + '<div class="fin-sub" style="margin:10px 0 6px"><b>Formato da retícula</b></div><select class="wide" id="htShape" style="width:100%;margin-bottom:14px">' + [["dot","Ponto redondo"],["oval","Elipse (degradê suave)"],["square","Quadrado"],["diamond","Losango"],["line","Linhas"]].map(x => '<option value="' + x[0] + '"' + ((S.ht.shape || "dot") === x[0] ? " selected" : "") + ">" + x[1] + "</option>").join("") + "</select>" + sld("Manter sólido acima de (100 = só retícula)", "ht.keep", 30, 100) + sld("Leveza (menos tinta)", "ht.lev", 0, 100) + sld("Frequência (pontos menores e mais juntos)", "ht.lpi", 10, 80) + sld("Intensidade (− escurece · + clareia)", "ht.int", -100, 100) + sld("Limite de intensidade (remove o que está abaixo)", "ht.thr", 0, 60) +
-      '<label class="fin-sw"><span>Camisa branca<small>Remove o branco e faz o half tone nos tons claros</small></span><input type="checkbox" id="htWhite"' + (S.ht.white ? " checked" : "") + '></label><label class="fin-sw"><span>Cor sólida<small>Pinta todos os pontos com uma só cor</small></span><input type="checkbox" data-k="ht.solid"' + (S.ht.solid ? " checked" : "") + '></label><div id="htColW" style="margin:8px 0" ' + (S.ht.solid ? "" : "hidden") + '><input type="color" data-k="ht.col" value="' + S.ht.col + '" style="width:100%;height:50px;border:0;border-radius:14px;padding:0;background:none"></div>' + fld("Largura da estampa no arquivo final", "ht.w", "cm") + "</div>" +
+      '<div class="fin-card" id="htCtl" hidden><h3>Ajustes</h3>' + '<div class="fin-sub" style="margin:0 0 8px"><b>1. Remover fundo</b></div>' + chips("htRm", [["rm", "black", "Tirar o preto"], ["rm", "white", "Tirar o branco (camisa branca)"], ["rm", "auto", "Fundo (auto)"], ["rm", "none", "Nenhum"]]) + sld("Tolerância do fundo", "ht.tol", 0, 45) + '<label class="fin-sw"><span>Tirar pretos de dentro também<small>Deixa a estampa mais leve (o preto vira a cor da peça)</small></span><input type="checkbox" data-k="ht.inn"' + (S.ht.inn ? " checked" : "") + '></label><div class="fin-sub" id="htRmInfo" style="margin:8px 0 16px"></div><div class="fin-sub" style="margin:0 0 8px"><b>2. Half tone</b></div>' + chips("htMode", [["mode", "d", "Peça escura detalhe"], ["mode", "v", "Peça escura vintage"]]) + '<div class="fin-sub" style="margin:10px 0 6px"><b>Formato da retícula</b></div><select class="wide" id="htShape" style="width:100%;margin-bottom:14px">' + [["dot","Ponto redondo"],["oval","Elipse (degradê suave)"],["square","Quadrado"],["diamond","Losango"],["line","Linhas"]].map(x => '<option value="' + x[0] + '"' + ((S.ht.shape || "dot") === x[0] ? " selected" : "") + ">" + x[1] + "</option>").join("") + "</select>" + sld("Manter sólido acima de (100 = só retícula)", "ht.keep", 30, 100) + sld("Leveza (menos tinta)", "ht.lev", 0, 100) + sld("Frequência (pontos menores e mais juntos)", "ht.lpi", 10, 80) + sld("Intensidade (− escurece · + clareia)", "ht.int", -100, 100) + sld("Limite de intensidade (remove o que está abaixo)", "ht.thr", 0, 60) +
+      '<label class="fin-sw"><span>Cor sólida<small>Pinta todos os pontos com uma só cor</small></span><input type="checkbox" data-k="ht.solid"' + (S.ht.solid ? " checked" : "") + '></label><div id="htColW" style="margin:8px 0" ' + (S.ht.solid ? "" : "hidden") + '><input type="color" data-k="ht.col" value="' + S.ht.col + '" style="width:100%;height:50px;border:0;border-radius:14px;padding:0;background:none"></div>' + fld("Largura da estampa no arquivo final", "ht.w", "cm") + "</div>" +
       '<div class="fin-card" id="htRes" hidden><h3>Pré-visualização</h3>' + chips("htView", [["zoom", 2, "Original"], ["zoom", 0, "Half tone"], ["zoom", 1, "Zoom 300 DPI"]]) + '<div class="fin-chips" id="htBg">' + ["#111111", "#2b2f3a", "#14213d", "#4a1c28"].map(c => '<button type="button" data-ft="bg" data-v="' + c + '" style="min-width:46px;background:' + c + '"> </button>').join("") + '</div><div class="ft-wrap" id="htWrap"><canvas id="htCv" class="ft-cv"></canvas></div><div class="fin-pos" id="htInk" style="margin:10px 0 0;font-weight:700"></div><div class="fin-sub" id="htDim" style="margin:6px 0 10px"></div><button class="fin-btn block" id="htGo" data-ft="expHt">Gerar PNG 300 DPI</button><div id="htProg"></div><div id="htDl"></div></div></section>' + mockHTML() + adHTML() + planHTML();
     root.addEventListener("input", onInp); root.addEventListener("change", onChg); root.addEventListener("click", onClk); ["down", "move", "up"].forEach(n => root.addEventListener("pointer" + n, ev => edPointer(ev, n))); root.addEventListener("pointercancel", ev => edPointer(ev, "up")); root.addEventListener("click", ev => edPointer(ev, "click"));
   }
@@ -9891,7 +9897,7 @@ const TPLS = {"nf": "data:image/webp;base64,UklGRhTnAABXRUJQVlA4TAfnAAAv/cSPERFZ
     if (a === "tool") showTool(v);
     else if (a === "dpi") { S.dpi = +v; save(); setOn(); clearDl("dtfDl"); }
     else if (a === "mode") { S.ht.mode = v; S.ht.lpi = v === "d" ? 40 : 22; save(); root.querySelector('[data-k="ht.lpi"]').value = S.ht.lpi; setOn(); htDraw(); }
-    else if (a === "rm") { S.ht.rm = v; save(); setOn(); htProc(); }
+    else if (a === "rm") { const was = S.ht.rm; S.ht.rm = v; if (v === "white") { S.ht.bg = "#ffffff"; if (S.ht.col === "#ffffff") S.ht.col = "#000000"; } else if (was === "white") { S.ht.bg = "#111111"; if (S.ht.col === "#000000") S.ht.col = "#ffffff"; } save(); setOn(); htProc(); }
     else if (a === "zoom") { S.ht.zoom = +v; save(); setOn(); htDraw(); }
     else if (a === "bg") { S.ht.bg = v; save(); setOn(); }
     else if (a === "del") { arts = arts.filter(x => x.id !== b.dataset.id); dtfList(); dtfNow(); }
@@ -12508,8 +12514,9 @@ b?("BRIEFING DA MARCA (use os dados reais, nunca invente preço, tecido, prazo o
     try {
       if (Call.on) return turns; var us = []; for (var i = turns.length - 1; i >= 0 && us.length < 3; i--) if (turns[i].role === "user") us.push(turns[i]); if (!us.length) return turns;
       var txt = function (t) { return t.parts ? ((t.parts[0] && t.parts[0].text) || "") : (t.content || ""); };
-      var tu = us[0], text = n2(txt(tu)), follow = /outr|mais|ideia|prompt|essa|esse|muda|refaz|de novo/.test(text);
-      if (!W.JDESIGN.test(text) && !(follow && us.slice(1).some(function (t) { return W.JDESIGN.test(n2(txt(t))); }))) return turns;
+      var tu = us[0], text = n2(txt(tu)).trim();
+      var ARTE = /estampa|\bartes?\b|camiset|moletom|mockup|bootleg|\bdtf\b|serigraf|lookbook/, SEGUE = /^(me )?(da |manda |faz |quero |gera )?(outra|outro|mais uma|mais ideias|refaz|de novo|muda (a|o|as|os) (cor|letra|frase|fundo)|o prompt|um prompt)\b/;
+      if (!ARTE.test(text) && !(text.length < 80 && SEGUE.test(text) && us[1] && ARTE.test(n2(txt(us[1]))))) return turns;
       var pool = []; Brain.notes.forEach(function (n) { var hit = n2(n.title + " " + (n.body || "")).split(/\W+/).filter(function (w) { return w.length > 3 && text.indexOf(w) >= 0; }).length; (n.refs || []).forEach(function (r) { pool.push({ n: n, r: r, rec: ImgStore.cache.get(r.id), score: hit + Math.random() * 0.9 }); }); });
       if (!pool.length) return turns;
       pool.sort(function (a, b) { return b.score - a.score; });
@@ -12837,7 +12844,7 @@ var n=document.getElementById("snav");if(n)new MutationObserver(run).observe(n,{
   }
   /* ---------- Estúdio ---------- */
   var TOOLS = [["🎨 Arte", ["gr", "ht", "dtf"]], ["🛍️ Produto", ["mock", "cost"]], ["📣 Divulgação", ["ad", "plan"]]];
-  var TOOLS_OFF = { ad: 1, plan: 1 };
+  var TOOLS_OFF = {};
   function arrangeTools() {
     var tabs = $("ftTabs"); if (!tabs) return;
     var flat = []; TOOLS.forEach(function (g) { flat.push("L:" + g[0]); g[1].forEach(function (k) { flat.push(k); }); });
@@ -12853,7 +12860,7 @@ var n=document.getElementById("snav");if(n)new MutationObserver(run).observe(n,{
       else if (e.tagName === "BUTTON" && !e.classList.contains("ftmore")) e.classList.toggle("ftoff", !!TOOLS_OFF[e.dataset.v]);
     });
     var m = tabs.querySelector(".ftmore"); if (!m) { m = D.createElement("button"); m.type = "button"; m.className = "ftmore"; m.textContent = "⋯ Mais ferramentas"; m.onclick = function () { var on = tabs.classList.toggle("showall"); m.textContent = on ? "✕ Menos ferramentas" : "⋯ Mais ferramentas"; }; }
-    tabs.appendChild(m);
+    m.remove();
   }
   /* cada cartão das ferramentas vira "toque para abrir": só o primeiro abre; resultados ficam sempre à vista */
   var seenCards = {}, closed = {};
@@ -12868,7 +12875,7 @@ var n=document.getElementById("snav");if(n)new MutationObserver(run).observe(n,{
         var key = h.textContent.trim(), keep = /resultado|pré-visualiza|previs/i.test(key);
         if (keep) { card.removeAttribute("data-cl"); return; }
         h.classList.add("ccH");
-        if (!(key in seenCards)) { seenCards[key] = 1; closed[key] = !first; }
+        if (!(key in seenCards)) { seenCards[key] = 1; closed[key] = false; }
         first = false; card.dataset.cl = closed[key] ? "1" : "0";
       });
     });
@@ -12988,6 +12995,97 @@ moreBg=function(d,c,W,H,t,amp,light){
  else for(i=0;i<120;i++){y=(r(i,2)*H+t*(15+r(i,3)*35))%H;x=r(i,1)*W+Math.sin(t*.7+i)*22;dot(x,y,1+r(i,4)*2.2,light?"#5b8fd6":"#fff",.25+r(i,5)*.55)}
  c.restore();
 };
+})();</script>
+<style id="jp-css">
+#jpOpen{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0;padding:14px 16px;border-radius:18px;border:1px solid var(--acc);background:var(--cardbg);color:var(--txt);text-align:left;font-size:16px;font-weight:700}
+#jp{position:fixed;inset:0;z-index:10050;background:var(--bg);color:var(--txt);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px calc(env(safe-area-inset-bottom,0px) + 30px)}
+#jp .w{max-width:560px;margin:auto}#jp section{border:1px solid var(--line);background:var(--cardbg);border-radius:18px;padding:14px;margin:12px 0}
+#jp h2{margin:0;font-size:22px}#jp h3{margin:0 0 4px;font-size:16px}#jp small{display:block;color:var(--dim);font-size:13px;margin-bottom:10px}
+#jp .c{display:flex;flex-wrap:wrap;gap:8px}#jp button{padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--glass2);color:var(--txt);font-size:14px}
+#jp button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#jp input[type=text],#jp textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--glass);color:var(--txt);font-size:16px}
+#jp input[type=range]{width:100%;accent-color:var(--acc)}#jp .r{margin:14px 0 0}#jp .r div{display:flex;justify-content:space-between;font-size:14px}#jp .r span{color:var(--acc);font-weight:700}
+#jp label.t{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line);gap:12px}#jp label.t input{width:22px;height:22px;accent-color:var(--acc)}
+</style>
+<script>(function(){
+"use strict";
+/* ---- conversas: cópia de segurança e título ---- */
+var db=null,STAMP="zen_chats_ts";
+function idb(cb){if(db)return cb(db);try{var r=indexedDB.open("zen_chats",1);r.onupgradeneeded=function(){r.result.createObjectStore("k")};r.onsuccess=function(){db=r.result;cb(db)}}catch(e){}}
+function backup(){var list=Chats.list.filter(function(c){return !c.priv}),t=Date.now();idb(function(d){try{d.transaction("k","readwrite").objectStore("k").put({t:t,cur:Chats.id,list:JSON.parse(JSON.stringify(list))},"all")}catch(e){console.warn(e)}});return t}
+var save=Chats.save,LIMITE=40,semEspaco=false;
+function limpar(){
+  var com=Chats.list.filter(function(c){return c.log.length&&!c.priv&&c.id!==Chats.id}).sort(function(a,b){return a.ts-b.ts}).slice(0,10);
+  if(!com.length)return false;
+  Chats.list=Chats.list.filter(function(c){return com.indexOf(c)<0});
+  toast("Apaguei as "+com.length+" conversas mais antigas para liberar espaço.",4000);setTimeout(function(){try{renderSide()}catch(e){}},0);return true;
+}
+Chats.save=function(){
+  if(this.list.filter(function(c){return c.log.length&&!c.priv}).length>LIMITE)limpar();
+  var t=backup(),list=this.list.filter(function(c){return !c.priv}),j=JSON.stringify(list);
+  try{localStorage.setItem("jarvis_sessions",j);localStorage.setItem(STAMP,t)}catch(e){
+    if(!semEspaco){semEspaco=true;if(limpar()){try{Chats.save()}finally{semEspaco=false}return}semEspaco=false}
+    var lite=JSON.stringify(list,function(k,v){return k==="imgs"||(typeof v==="string"&&v.indexOf("data:")===0)?undefined:v});
+    try{localStorage.setItem("jarvis_sessions",lite)}catch(e2){}
+  }
+  try{if(this.cur&&!this.cur.priv)localStorage.setItem("jarvis_cur",this.id)}catch(e){}
+};
+function restore(){idb(function(d){var q=d.transaction("k").objectStore("k").get("all");q.onsuccess=function(){var v=q.result,old=+localStorage.getItem(STAMP)||0;
+  if(!old){Chats.save();return}if(!v||v.t<=old||App.sending)return;
+  Chats.list=v.list;Chats.id=v.list.some(function(c){return c.id===v.cur})?v.cur:(Chats.recent()[0]||{}).id;if(!Chats.cur){var n=Chats.blank();Chats.list.push(n);Chats.id=n.id}
+  renderHistory();updateHome();renderSide()}})}
+addEventListener("pagehide",function(){Chats.save()});document.addEventListener("visibilitychange",function(){if(document.hidden)Chats.save()});
+var busy=false;
+function titles(){var c=Chats.cur;if(busy||!c||c.priv||c.named||App.sending||c.log.length<2)return;busy=true;
+  var txt=c.log.slice(0,4).map(function(m){return m.role+": "+String(m.content||"").slice(0,300)}).join("\n");
+  callAI([{role:"user",content:"Dê um título de 2 a 5 palavras, em português, sem aspas e sem ponto, para esta conversa. Responda só o título.\n\n"+txt}],"Você cria títulos curtos.",{search:false,fast:true,maxTokens:200,temp:.3}).then(function(r){
+    var t=String(typeof r==="string"?r:(r&&r.text)||"").split("\n")[0].replace(/["*#]/g,"").trim().slice(0,40);if(t){c.name=t;c.named=1;Chats.save();renderSide()}}).catch(function(){}).then(function(){setTimeout(function(){busy=false},15000)})}
+setInterval(titles,4000);
+/* ---- Jeito do Jarvis ---- */
+var TOM=["Amigo","Mentor","Direto","Engraçado","Profissional","Moderno","Motivador","Sincerão","Calmo","Criativo"];
+var SL=[["humor","Humor",["Sério","Pouco","Médio","Bastante","Comediante"]],["formal","Formalidade",["Bem informal","Informal","Neutro","Formal","Muito formal"]],["giria","Gírias",["Nenhuma","Raras","Algumas","Muitas","No máximo"]],["tam","Tamanho das respostas",["Muito curtas","Curtas","Médias","Longas","Bem completas"]],["emoji","Emojis",["Nenhum","Poucos","Médio","Muitos","Cheio"]],["dest","Destaques em negrito e avisos",["Nenhum","Poucos","Médio","Muitos","Cheio"]],["bloco","Blocos com título e listas",["Texto corrido","Poucos","Médio","Muitos","Tudo em blocos"]],["disc","Discordar de você",["Quase nunca","Pouco","Quando precisar","Com firmeza","Advogado do diabo"]],["perg","Fazer perguntas de volta",["Nunca","Raramente","Às vezes","Bastante","Sempre"]],["ideia","Dar sugestões por conta própria",["Nunca","Raramente","Às vezes","Bastante","Sempre"]]];
+function novo(n){return{nome:n,tons:["Amigo"],v:{humor:2,formal:1,giria:1,tam:2,emoji:2,dest:2,bloco:2,disc:2,perg:1,ideia:2},chama:"",falar:"",nunca:""}}
+function get(){try{var p=JSON.parse(localStorage.getItem("zen_persona"));if(p&&p.lista)return p}catch(e){}return{on:-1,sel:0,lista:[novo("Meu estilo")]}}
+function put(p){try{localStorage.setItem("zen_persona",JSON.stringify(p))}catch(e){toast("Armazenamento cheio: não salvei.",3000)}}
+var bs0=buildSystem;
+buildSystem=function(){return bs0.apply(this,arguments)+"\n\nASSUNTO: responda só o que foi perguntado. Referências, estampas, análise de arte e prompt de imagem só entram quando a mensagem atual pedir arte, estampa ou prompt. Em qualquer outro assunto, não mencione nada disso."};
+var bs=buildSystem;
+buildSystem=function(){var p=get(),x=p.lista[p.on],out=bs.apply(this,arguments);if(!x)return out;
+  return out+"\n\nJEITO ESCOLHIDO PELO USUÁRIO (estilo \""+x.nome+"\"). Vale acima de qualquer instrução anterior de tom e formatação, sem afrouxar segurança nem veracidade.\nTom: "+x.tons.join(", ")+". "+SL.map(function(s){return s[1]+": "+s[2][x.v[s[0]]]}).join("; ")+"."+(x.chama?"\nChame o usuário de: "+x.chama:"")+(x.falar?"\nComo falar e agir: "+x.falar:"")+(x.nunca?"\nNunca faça: "+x.nunca:"")};
+function el(t,a,h){var e=document.createElement(t);for(var k in a)e.setAttribute(k,a[k]);if(h!=null)e.innerHTML=h;return e}
+function esc(x){return String(x).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function ch(k,v,t,on){return'<button type="button" data-k="'+k+'" data-v="'+v+'" class="'+(on?"on":"")+'">'+t+"</button>"}
+function sec(t,d,body){return"<section><h3>"+t+"</h3><small>"+d+"</small>"+body+"</section>"}
+function draw(){
+  var p=get(),x=p.lista[p.sel]||p.lista[0],box=document.getElementById("jp"),top=box.scrollTop;
+  function sw(k,t,on){return'<label class="t">'+t+'<input type="checkbox" data-c="'+k+'"'+(on?" checked":"")+"></label>"}
+  function cg(k){return cfg(k)}
+  function seg(k,ops,cur){return'<div class="c">'+ops.map(function(o){return ch(k,o[0],o[1],cur===o[0])}).join("")+"</div>"}
+  box.innerHTML='<div class="w"><div class="c" style="justify-content:space-between;align-items:center"><h2>Jeito do Jarvis</h2>'+ch("fechar","","Fechar")+"</div>"+
+  sec("Seus estilos","Crie quantos quiser. Toque para editar.",'<div class="c">'+p.lista.map(function(s,i){return ch("sel",i,esc(s.nome)+(p.on===i?" ✓":""),p.sel===i)}).join("")+ch("novo","","+ Novo")+'</div><div class="r"><input type="text" data-t="nome" value="'+esc(x.nome)+'" aria-label="Nome do estilo"></div><div class="c r">'+ch("usar","",p.on===p.sel?"Em uso (tocar para desligar)":"Usar este estilo",p.on===p.sel)+ch("dup","","Duplicar")+ch("del","","Apagar")+"</div>")+
+  sec("Tom","Escolha um ou mais.",'<div class="c">'+TOM.map(function(t){return ch("tom",t,t,x.tons.indexOf(t)>=0)}).join("")+"</div>")+
+  sec("Como ele responde","Arraste para ajustar.",SL.map(function(s){return'<div class="r"><div>'+s[1]+"<span>"+s[2][x.v[s[0]]]+'</span></div><input type="range" min="0" max="4" value="'+x.v[s[0]]+'" data-s="'+s[0]+'" aria-label="'+s[1]+'"></div>'}).join(""))+
+  sec("Com suas palavras","Quanto mais claro, melhor.",'<input type="text" data-t="chama" placeholder="Como ele deve te chamar" value="'+esc(x.chama)+'"><div class="r"><textarea rows="4" data-t="falar" placeholder="Como ele deve falar e agir">'+esc(x.falar)+'</textarea></div><div class="r"><textarea rows="3" data-t="nunca" placeholder="O que ele nunca deve fazer">'+esc(x.nunca)+"</textarea></div>")+
+  sec("O que ele pode fazer","Vale para todos os estilos.",sw("web_search","Pesquisar na internet",cg("web_search")!=="0")+sw("speak_replies","Ler as respostas em voz alta",cg("speak_replies")==="1")+'<div class="r">Raciocínio'+seg("q",[["fast","Rápido"],["balanced","Equilibrado"],["deep","Profundo"]],cg("quality_mode")||"balanced")+'</div><div class="r">Onde você usa a chamada'+seg("env",[["quieto","Lugar quieto"],["normal","Normal"],["ruido","Com ventilador"]],localStorage.getItem("zen_env")||"normal")+"</div>")+"</div>";
+  box.scrollTop=top;
+  box.onclick=function(e){var b=e.target.closest("button[data-k]");if(!b)return;var k=b.dataset.k,v=b.dataset.v;
+    if(k==="fechar"){box.remove();return}
+    if(k==="q")LS.set("quality_mode",v);else if(k==="env")LS.set("zen_env",v);
+    else if(k==="sel")p.sel=+v;else if(k==="novo"){p.lista.push(novo("Estilo "+(p.lista.length+1)));p.sel=p.lista.length-1}
+    else if(k==="dup"){var d=JSON.parse(JSON.stringify(x));d.nome+=" (cópia)";p.lista.push(d);p.sel=p.lista.length-1}
+    else if(k==="del"){if(p.lista.length<2){toast("Precisa ter ao menos um estilo.",2000);return}if(b.textContent!=="Confirmar apagar"){b.textContent="Confirmar apagar";return}p.lista.splice(p.sel,1);if(p.on===p.sel)p.on=-1;else if(p.on>p.sel)p.on--;p.sel=0}
+    else if(k==="usar")p.on=p.on===p.sel?-1:p.sel;
+    else if(k==="tom"){var i=x.tons.indexOf(v);if(i<0)x.tons.push(v);else x.tons.splice(i,1)}
+    put(p);draw()};
+  box.oninput=function(e){var t=e.target;if(t.dataset.t){x[t.dataset.t]=t.value;put(p)}else if(t.dataset.s){x.v[t.dataset.s]=+t.value;put(p);t.previousElementSibling.querySelector("span").textContent=SL.filter(function(s){return s[0]===t.dataset.s})[0][2][t.value]}};
+  box.onchange=function(e){var t=e.target;if(t.dataset.c)LS.set(t.dataset.c,t.checked?"1":"0");else if(t.dataset.t==="nome")draw()};
+}
+function open(){var b=el("div",{id:"jp",role:"dialog","aria-label":"Jeito do Jarvis"});document.body.appendChild(b);draw()}
+setTimeout(function(){
+  var v=document.getElementById("vSettings"),n=document.getElementById("snav");
+  if(v&&n){var b=el("button",{id:"jpOpen",type:"button"},zIco("jarvis")+"<span>Jeito do Jarvis<br><small style=\"font-weight:400;color:var(--dim)\">Tom, estilos, emojis, pesquisa e mais</small></span>");b.onclick=open;n.parentNode.insertBefore(b,n)}
+  restore();
+},1200);
 })();</script>
 </body>
 </html>
